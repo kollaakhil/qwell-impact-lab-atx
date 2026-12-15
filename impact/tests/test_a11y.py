@@ -1,0 +1,117 @@
+"""Accessibility and privacy checks on the built pages (stdlib only, offline).
+
+WCAG contrast for every text/background pair the CSS uses, landmarks, one h1,
+scoped table headers, chart titles, no raw internal keys or ISO dates in visible
+text, and no withheld survey value anywhere in the civic page source.
+"""
+import re
+import unittest
+from html.parser import HTMLParser
+
+from impact import gate, ledger, views
+
+
+def _lum(hex_):
+    hex_ = hex_.lstrip("#")
+    r, g, b = (int(hex_[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+# (text, background, minimum) for every pairing used in CSS
+PAIRS = [
+    (views.INK, views.BG, 4.5), (views.INK, "#FFFFFF", 4.5), (views.MUTED, "#FFFFFF", 4.5), (views.MUTED, views.BG, 4.5),
+    (views.MUTED, views.SURFACE, 4.5), (views.INK, views.SURFACE, 4.5), ("#FFFFFF", views.INK, 4.5),
+    (views.PINK_TEXT, "#FFFFFF", 4.5), (views.PINK_TEXT, views.BG, 4.5),
+    ("#7E1238", "#FBE3EA", 4.5), ("#5C3D00", "#FFF1CC", 4.5), ("#17502D", "#E3F2E8", 4.5), ("#17502D", "#FFFFFF", 4.5),
+    (views.INK, "#E9E2D8", 4.5), (views.INK, "#DCD3C7", 4.5), (views.INK, "#E6CFD9", 4.5), (views.MUTED, "#E9E2D8", 4.5),
+    (views.INK, views.LINE, 3.0),  # chart line against gridline colour (non-text)
+]
+
+
+class Contrast(unittest.TestCase):
+    def test_pairs(self):
+        bad = [(t, b, round(contrast(t, b), 2)) for t, b, m in PAIRS if contrast(t, b) < m]
+        self.assertEqual(bad, [], f"low contrast: {bad}")
+
+
+class _Scan(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags, self.th_noscope, self.text, self._skip = [], 0, [], 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        self.tags.append((tag, a))
+        if tag == "th" and "scope" not in a:
+            self.th_noscope += 1
+        if tag in ("style", "script", "title", "desc"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("style", "script", "title", "desc"):
+            self._skip -= 1
+
+    def handle_data(self, d):
+        if not self._skip:
+            self.text.append(d)
+
+
+class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not ledger.DB_PATH.exists():
+            from impact.__main__ import cmd_reset
+            cmd_reset()
+        views.build_all()
+        cls.pages = {n: (views.OUT / f"{n}.html").read_text() for n in ("index", "leadership", "sponsor", "civic")}
+
+    def scan(self, name):
+        s = _Scan()
+        s.feed(self.pages[name])
+        return s
+
+    def test_landmarks_and_one_h1(self):
+        for n in self.pages:
+            tags = [t for t, _ in self.scan(n).tags]
+            for need in ("header", "nav", "main", "footer"):
+                self.assertIn(need, tags, f"{n}: missing <{need}>")
+            self.assertEqual(tags.count("h1"), 1, f"{n}: needs exactly one h1")
+            self.assertIn('class="skip"', self.pages[n], f"{n}: no skip link")
+            self.assertIn('aria-current=page', self.pages[n], f"{n}: nav has no aria-current")
+
+    def test_table_headers_scoped(self):
+        for n in self.pages:
+            self.assertEqual(self.scan(n).th_noscope, 0, f"{n}: <th> without scope")
+
+    def test_charts_have_title_and_desc(self):
+        for svg in re.findall(r"<svg[^>]*role=\"img\"[^>]*>.*?</svg>", self.pages["leadership"], re.S):
+            self.assertIn("<title", svg)
+            self.assertIn("<desc", svg)
+
+    def test_no_raw_keys_or_iso_dates_in_text(self):
+        for n in self.pages:
+            text = " ".join(self.scan(n).text)
+            for raw in ("on_track", "at_risk", "off_track", "as_of", "survey_pct", "core_and_simulated", "_"):
+                if raw == "_":
+                    continue
+                self.assertNotIn(raw, text, f"{n}: raw key {raw!r} visible")
+            self.assertIsNone(re.search(r"\b20\d\d-\d\d-\d\d\b", text), f"{n}: ISO date visible")
+
+    def test_civic_source_has_no_withheld_value(self):
+        rows, _ = gate.suppress_survey(gate.load_survey(), "civic_partner")
+        hidden = {(r["period"], r["area"], r["segment"]) for r in rows if r["n"] is None}
+        page = self.pages["civic"]
+        # the page is built only from the suppressed rows: no data-attributes, JSON or charts carry raw values
+        self.assertNotIn("data-n", page)
+        self.assertNotIn("application/json", page)
+        self.assertEqual(page.count("Withheld<small>"), len(hidden) * len({r["measure"] for r in rows}))
+
+
+if __name__ == "__main__":
+    unittest.main()

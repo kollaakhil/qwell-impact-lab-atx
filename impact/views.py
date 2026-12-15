@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import html
 import json
+import re
 import shutil
 from datetime import date, datetime
 from pathlib import Path
@@ -65,7 +66,7 @@ h2{{font-size:22px;line-height:1.25;margin:36px 0 12px}}h3{{font-size:17px;margi
 .num small{{font-size:16px;font-weight:600;color:var(--muted)}}
 .hero{{font-size:clamp(64px,12vw,112px);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}}
 .bar{{height:12px;background:var(--surface);border-radius:99px;overflow:hidden;margin:12px 0 4px;position:relative}}.bar i{{display:block;height:100%;background:var(--ink);border-radius:99px}}
-.bar b{{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--pinkt)}}
+.bar.off_track i,.bar.at_risk i{{background:var(--pinkt)}}.bar b{{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--pinkt)}}
 .status{{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:3px 12px 3px 4px;font-size:14px;font-weight:700}}
 .status i{{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:12px;color:#fff}}
 .status.off_track{{background:#FBE3EA;color:#7E1238}}.status.off_track i{{background:#7E1238}}
@@ -87,7 +88,7 @@ thead th{{font-size:13px;color:var(--muted);font-weight:700}}tbody th{{font-weig
 .paused{{background:var(--ink);color:#fff}}.paused .wrap{{padding:10px 20px}}
 blockquote{{margin:0;padding:18px 22px;border-left:6px solid var(--pink);background:var(--surface);border-radius:0 14px 14px 0;font-size:20px;line-height:1.45}}
 button{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 18px;background:var(--ink);color:#fff;cursor:pointer;margin-top:12px}}
-.sgrid{{min-width:520px}}.sgrid td,.sgrid th{{text-align:center;padding:4px;border:0}}.sgrid th[scope=row]{{text-align:left;font-weight:600;white-space:nowrap;padding-right:10px}}
+.sgrid{{min-width:560px;table-layout:fixed}}.sgrid th:first-child{{width:150px}}.sgrid td,.sgrid th{{text-align:center;padding:4px;border:0}}.sgrid th:first-child,.sgrid th[scope=row]{{text-align:left;font-weight:600;white-space:nowrap;padding-right:10px}}
 .cell{{border-radius:10px;padding:8px 4px;background:var(--surface);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2}}
 .cell small{{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}}
 .total .cell{{background:#E9E2D8}}
@@ -130,7 +131,8 @@ def esc(x) -> str:
 def plain(text: str) -> str:
     for k, v in STATUS.items():
         text = text.replace(k, v.lower())
-    return text.replace("as_of", "the report date")
+    text = text.replace("as_of", "the report date")
+    return re.sub(r"\b(20\d\d-\d\d-\d\d)\b", lambda m: nice_date(m.group(1)), text)
 
 
 def nice_date(d: str | None) -> str:
@@ -389,18 +391,27 @@ def _progress(g) -> str:
     except ValueError:
         return ""
     w = max(0, min(100, 100 * cur / tgt)) if tgt else 0
-    return (f'<div class="bar full" role="img" aria-label="{esc(g["current"])} of a {esc(g["target"])} {esc(g["unit"])} goal">'
+    return (f'<div class="bar full {esc(g["status"])}" role="img" aria-label="{esc(g["current"])} of a {esc(g["target"])} {esc(g["unit"])} goal">'
             f'<i style="width:{w:.0f}%"></i></div>')
 
 
+def _n(x: str) -> str:
+    try:
+        return f"{int(x):,}"
+    except ValueError:
+        return x
+
+
 def _goal_row(g, p) -> str:
-    unit = "%" if g["unit"] == "percent" else f" {g['unit']}"
-    prev_txt = (f"was {p['current']}{unit.strip() if unit == '%' else ''}" if p and p["current"] != g["current"] else "no change")
+    pctu = g["unit"] == "percent"
+    unit = "%" if pctu else ""
+    goal_txt = f"goal {g['target']}%" if pctu else f"goal {_n(g['target'])} {g['unit']}"
+    prev_txt = (f"was {_n(p['current'])}{unit}" if p and p["current"] != g["current"] else "no change")
     if p and p["status"] != g["status"]:
         prev_txt += f", {STATUS[p['status']].lower()}"
     return (f'<div class="goal">{status_badge(g["status"])}<div class="what">{esc(g["objective"])}'
             f'<div class="owner">{esc(g["goal_id"])} · owner {esc(g["owner_role"])}</div></div>'
-            f'<div class="val">{esc(g["current"])}{esc(unit)} <span>goal {esc(g["target"])}{esc(unit)} · {esc(prev_txt)}</span></div>'
+            f'<div class="val">{esc(_n(g["current"]))}{esc(unit)} <span>{esc(goal_txt)} · {esc(prev_txt)}</span></div>'
             f'{_progress(g)}<div class="full">{how(plain(g["period"]), g["objective"], plain(g["status_rule"]), "Goals file, recomputed with each weekly export")}</div></div>')
 
 
@@ -570,7 +581,7 @@ def _survey_grid(rows: list[dict], measure: str, segment: str, caption: str) -> 
                 tds += (f'<td><div class="cell lock{"" if small else " prot"}">{LOCK_SVG}Withheld'
                         f'<small>{"fewer than 10" if small else "protects a small group"}</small></div></td>')
             else:
-                tds += f'<td><div class="cell">{r["value"]:g}{pct}<small>{r["n"]} people</small></div></td>'
+                tds += f'<td><div class="cell">{r["value"]:.{1 if pct else 2}f}{pct}<small>{r["n"]:,} people</small></div></td>'
         body += f'<tr class="{"total" if a == gate.ALL else ""}"><th scope=row>{esc(a)}</th>{tds}</tr>'
     return (f'<div class="scroll"><table class="sgrid"><caption class="sr">{esc(caption)}</caption>'
             f'<thead><tr><th scope=col>Area</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
@@ -584,7 +595,8 @@ def build_civic() -> dict:
         w = csv.DictWriter(f, fieldnames=["period", "area", "segment", "measure", "n", "value", "unit", "status"])
         w.writeheader()
         w.writerows(rows)
-    pop = list(csv.DictReader(open(gate.DASH / "population_reach.csv", newline="")))
+    with open(gate.DASH / "population_reach.csv", newline="") as f:
+        pop = list(csv.DictReader(f))
     pop_rows = ""
     for r in pop:
         m, mw = gate.release("members_by_area", "civic_partner", int(r["members"]))
@@ -611,7 +623,7 @@ def build_civic() -> dict:
     body = f"""<p class="lede">Fictional survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
 {summary}
 <h2>Choose a measure</h2>
-<div class="tabs" role="radiogroup" aria-label="Survey measure">{tabs}<div class="panels">{panels}</div></div>
+<div class="tabs">{tabs}<div class="panels">{panels}</div></div>
 <div class="note">These are wellbeing outcomes from survey respondents, not counts of services, and no program is claimed to have caused them.
 Different people answer each quarter.</div>
 <section aria-labelledby="h-reach"><h2 id="h-reach">Reach by area</h2><div class="card scroll"><table>
