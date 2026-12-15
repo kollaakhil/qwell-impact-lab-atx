@@ -51,9 +51,9 @@ def leadership() -> dict:
                      "prev": round(float(pw["donations_usd"])) if pw else None, "delta_unit": "$", "good_when": "up",
                      "sub": f"{int(lw['gifts_count'])} gifts · includes Giving Tuesday"})
     if lv:
-        kpis.append({"label": "Volunteers with no shift yet", "value": int(lv["never_activated"]), "unit": "",
+        kpis.append({"label": "Roster volunteers with no shift yet (joined since Dec 2025)", "value": int(lv["never_activated"]), "unit": "",
                      "prev": int(pv["never_activated"]) if pv else None, "delta_unit": "", "good_when": "down",
-                     "sub": f"of {int(lv['roster'])} on the roster"})
+                     "sub": f"of {int(lv['roster'])} on the roster · different from the website-signup pipeline count"})
     actions = []
     if dec:
         actions.append({"id": "navigator-hours", "title": "Add navigator hours to resource navigation?",

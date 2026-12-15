@@ -32,3 +32,27 @@ class AppData(unittest.TestCase):
         html = (views.OUT / "sponsor.html").read_text()
         for word in ("Approve", "Queue", "Staff preview", "/api/"):
             self.assertNotIn(word, html)
+
+
+class FirstPaint(unittest.TestCase):
+    """Headline numbers must be right at first paint: the JSON matches the ledger and the app has no count-up."""
+    def test_headline_values_match_ledger(self):
+        from impact import ledger
+        export_views.export()
+        d = json.loads((export_views.DATA / "leadership.json").read_text())
+        k = {x["label"].split(" (")[0]: x["value"] for x in d["kpis"]}
+        sr = ledger.rows("service_requests_weekly")[-4:]
+        rec, ful = sum(int(r["requests_received"]) for r in sr), sum(int(r["requests_fulfilled"]) for r in sr)
+        self.assertEqual(k["Requests fulfilled, 4 weeks"], round(100 * ful / rec, 1))
+        w = ledger.rows("weekly_operating_totals")[-1]
+        self.assertEqual(k["Members active, 7 days"], int(w["members_active_7d"]))
+        self.assertEqual(k["Gifts this week"], round(float(w["donations_usd"])))
+        self.assertEqual(k["Roster volunteers with no shift yet"], int(ledger.rows("volunteer_activity_weekly")[-1]["never_activated"]))
+        s = json.loads((export_views.DATA / "sponsor.json").read_text())
+        self.assertEqual(s["rate"], views.sponsor_totals("business_partner")["fulfillment_rate_pct"])
+
+    def test_no_count_up_in_the_app(self):
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[2] / "web" / "src" / "ui.tsx").read_text()
+        self.assertNotIn("requestAnimationFrame", src)
+        self.assertIn("isAnimationActive={false}", (Path(__file__).resolve().parents[2] / "web" / "src" / "Leadership.tsx").read_text())

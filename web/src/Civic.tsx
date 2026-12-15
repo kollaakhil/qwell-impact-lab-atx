@@ -44,6 +44,7 @@ function Grid({ d, measure, seg }: { d: any; measure: any; seg: string }) {
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[14px] text-muted"><span>Lighter</span>
         <span className="inline-flex" aria-hidden>{d.scale.map((s: any) => <span key={s.bg} className="h-4 w-5 first:rounded-l last:rounded-r" style={{ background: s.bg }} />)}</span>
         <span>Darker = {measure.darker}</span><span>Scale {fmt(lo)} to {fmt(hi)}, shown cells only</span></div>
+      <p className="mb-0 mt-2 text-[13px] text-muted">Small differences may not be meaningful: some groups here are as small as {Math.min(...rows.filter((r: any) => r.n != null).map((r: any) => r.n))} people.</p>
     </Panel>
   )
 }

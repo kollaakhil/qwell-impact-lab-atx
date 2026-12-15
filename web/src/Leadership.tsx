@@ -27,7 +27,7 @@ function Trend({ d }: { d: any }) {
                 <ReferenceArea y1={75} y2={100} fill="var(--band)" ifOverflow="extendDomain" />
                 <ReferenceLine y={75} stroke="var(--accent)" strokeDasharray="6 5" strokeWidth={2}
                   label={{ value: 'Goal 75%', position: 'insideTopLeft', fill: 'var(--accent)', fontSize: 13, fontWeight: 700 }} />
-                <XAxis dataKey="short" tick={{ fill: 'var(--muted)', fontSize: 13 }} tickLine={false} axisLine={{ stroke: 'var(--grid)' }} interval={1} />
+                <XAxis dataKey="short" tick={{ fill: 'var(--muted)', fontSize: 13, dy: 8 }} tickLine={false} axisLine={{ stroke: 'var(--grid)' }} interval={1} padding={{ left: 16, right: 8 }} height={36} />
                 <YAxis domain={[d.axis_floor, 100]} ticks={[60, 70, 80, 90, 100].filter(t => t >= d.axis_floor)} tickFormatter={v => `${v}%`}
                   tick={{ fill: 'var(--muted)', fontSize: 13 }} tickLine={false} axisLine={false} width={52} />
                 <Tooltip content={<TrendTip />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} />
@@ -84,12 +84,12 @@ function Queue({ staff, onChange }: { staff: boolean; onChange: () => void }) {
   const [items, setItems] = useState<QItem[]>([]), [msg, setMsg] = useState('')
   const load = () => api<{ items: QItem[] }>('/api/queue').then(x => setItems(x.items)).catch(() => {})
   useEffect(() => { if (staff) { load(); const t = setInterval(load, 3000); return () => clearInterval(t) } }, [staff])
-  if (!staff) return null
+  const waiting = items.filter(i => i.state === 'waiting')
+  if (!staff || items.length === 0) return null  // collapsed when empty; the top-bar count stays
   const act = async (id: string, what: 'approve' | 'discard') => {
     try { const r = await api<{ message: string }>(`/api/queue/${id}/${what}`, {}); setMsg(r.message) } catch (e: any) { setMsg(e.message) }
     load(); onChange()
   }
-  const waiting = items.filter(i => i.state === 'waiting')
   return (
     <Panel id="h-queue" title={<span className="inline-flex items-center gap-2"><Inbox size={18} aria-hidden />Action queue <span className="rounded-full bg-accent px-2 text-[13px] text-card">{waiting.length}</span></span>} className="lg:col-span-12">
       <p role="status" aria-live="polite" className="m-0 text-[14px] font-semibold">{msg}</p>
