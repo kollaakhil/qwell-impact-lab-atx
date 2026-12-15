@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowUpRight, Check, AlertTriangle, X, Moon, Sun, Minus } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Check, AlertTriangle, X, Moon, Sun, Minus, Clock } from 'lucide-react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -38,6 +38,7 @@ export const STATUS: Record<string, { label: string; icon: ReactNode; dot: strin
   on_track: { label: 'On track', icon: <Check size={12} strokeWidth={3.5} />, dot: 'bg-good text-white' },
   at_risk: { label: 'At risk', icon: <AlertTriangle size={11} strokeWidth={3} />, dot: 'bg-warning text-[#191919]' },
   off_track: { label: 'Off track', icon: <X size={12} strokeWidth={3.5} />, dot: 'bg-critical text-white' },
+  upcoming: { label: 'Upcoming', icon: <Clock size={12} strokeWidth={3} />, dot: 'bg-ink text-card' },
 }
 
 export function StatusBadge({ s, label }: { s: string; label?: string }) {

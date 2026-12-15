@@ -88,3 +88,11 @@ python -m impact export-views          # rebuild the app's data through the rele
 
 Actions (decision buttons, action queue, sponsor approval in the app) are off by default. Start the server with
 `IMPACT_ACTIONS=1 python -m impact serve` to turn them on.
+
+### How the leadership widgets are ordered
+
+Every goal (goals file) and every grant application still being prepared (grants file) is a widget. The order comes
+only from the data: off track first, then at risk, then grant applications by nearest deadline, then on-track goals
+closest to their target. "Needs attention now" holds goals that aren't on track and applications due within 21 days
+of the report date (the same rule the grants goal uses). Each widget's line ("Below the 75% goal by 6.4 pts",
+"Due in 11 days") is computed from the same numbers. `impact/tests/test_app_data.py` checks the order.

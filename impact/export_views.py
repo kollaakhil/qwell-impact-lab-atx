@@ -26,6 +26,53 @@ def _num(x):
         return None
 
 
+def _why(g: dict) -> str:
+    cur, tgt = _num(g["current"]), _num(g["target"])
+    if cur is None or tgt is None:
+        return ""
+    if g["unit"] == "percent":
+        gap = round(abs(tgt - cur), 1)
+        return f"Below the {tgt}% goal by {gap:g} pts" if cur < tgt else f"At or above the {tgt}% goal by {gap:g} pts"
+    gap = abs(tgt - cur)
+    return (f"{gap:,} {g['unit']} short of the goal of {tgt:,}" if cur < tgt
+            else f"{gap:,} {g['unit']} past the goal of {tgt:,}")
+
+
+def rank_widgets(goals: list[dict], as_of: str | None) -> list[dict]:
+    """Order every goal and open grant application from data only:
+    off track, then at risk, then grant applications still being prepared (nearest deadline first),
+    then on track (closest to its goal first). Grants due within 21 days of the report date count as needing attention."""
+    from datetime import date
+    out = []
+    for g in goals:
+        cur, tgt = _num(g["current"]), _num(g["target"])
+        dist = abs((cur or 0) - (tgt or 0)) / (tgt or 1)
+        rank = {"off_track": 0, "at_risk": 1}.get(g["status"], 3)
+        out.append({"kind": "goal", "name": g["objective"], "status": g["status"], "status_label": views.STATUS[g["status"]],
+                    "value": cur, "target": tgt, "unit": g["unit"], "owner": role(g["owner_role"]), "due": "",
+                    "why": _why(g), "source": "Goals file", "attention": rank < 3, "_k": (rank, dist if rank == 3 else 0, g["goal_id"])})
+    if as_of:
+        d0 = date.fromisoformat(as_of)
+        with open(gate.ROOT / "data" / "org-ops" / "grants.csv", newline="") as f:
+            for gr in csv.DictReader(f):
+                try:
+                    dl = date.fromisoformat(gr["deadline"])
+                except ValueError:
+                    continue
+                if gr["status"] not in ("drafting", "researching") or dl < d0:
+                    continue
+                days = (dl - d0).days
+                out.append({"kind": "grant", "name": f"{gr['funder'].split(' (')[0]} application", "status": "at_risk" if days <= 21 else "upcoming",
+                            "status_label": f"Still {gr['status']}", "value": int(gr["amount_usd"]), "target": None, "unit": "usd",
+                            "owner": role(gr["owner_role"]), "due": nice_date(gr["deadline"]),
+                            "why": f"Due in {days} days ({nice_date(gr['deadline'])}), counted from the report date",
+                            "source": "Grants file", "attention": days <= 21, "_k": (2, days, gr["grant_id"])})
+    out.sort(key=lambda w: w["_k"])
+    for w in out:
+        w.pop("_k")
+    return out
+
+
 def leadership() -> dict:
     goals, prev = views.goals_latest()
     sr = ledger.rows("service_requests_weekly")
@@ -51,29 +98,7 @@ def leadership() -> dict:
         kpis.append({"label": "Roster volunteers with no shift yet (joined since Dec 2025)", "value": int(lv["never_activated"]), "unit": "",
                      "prev": int(pv["never_activated"]) if pv else None, "delta_unit": "", "good_when": "down",
                      "sub": f"of {int(lv['roster'])} on the roster · different from the website-signup pipeline count"})
-    # Needs attention: derived only from data. Goals not on track (goals file) and grant applications due
-    # within 21 days of the report date that aren't submitted yet (grants.csv, the same rule goal G05 uses).
-    attention = []
-    for g in sorted(goals, key=lambda g: (views.RISK_ORDER[g["status"]], g["goal_id"])):
-        if g["status"] != "on_track":
-            attention.append({"kind": "goal", "name": g["objective"], "status": g["status"], "status_label": views.STATUS[g["status"]],
-                              "value": _num(g["current"]), "target": _num(g["target"]), "unit": g["unit"],
-                              "owner": role(g["owner_role"]), "due": "", "source": "Goals file"})
-    as_of = goals[0]["as_of"] if goals else None
-    if as_of:
-        from datetime import date, timedelta
-        d0 = date.fromisoformat(as_of)
-        with open(gate.ROOT / "data" / "org-ops" / "grants.csv", newline="") as f:
-            for gr in csv.DictReader(f):
-                try:
-                    dl = date.fromisoformat(gr["deadline"])
-                except ValueError:
-                    continue
-                if gr["status"] in ("drafting", "researching") and d0 <= dl <= d0 + timedelta(days=21):
-                    attention.append({"kind": "grant", "name": f"{gr['funder'].split(' (')[0]} application",
-                                      "status": "at_risk", "status_label": f"Still {gr['status']}",
-                                      "value": int(gr["amount_usd"]), "target": None, "unit": "usd",
-                                      "owner": role(gr["owner_role"]), "due": nice_date(gr["deadline"]), "source": "Grants file"})
+    widgets = rank_widgets(goals, goals[0]["as_of"] if goals else None)
     gl = []
     for g in sorted(goals, key=lambda g: (views.RISK_ORDER[g["status"]], g["goal_id"])):
         p = prev.get(g["goal_id"])
@@ -97,7 +122,7 @@ def leadership() -> dict:
         "trend": [{"week_end": nice_date(p[0]), "short": views.date.fromisoformat(p[0]).strftime("%b %-d"),
                    "rate": p[1], "fulfilled": p[2], "received": p[3]} for p in pts],
         "axis_floor": views.axis_floor(pts) if pts else 60,
-        "attention": attention, "goals": gl, "brief": b,
+        "widgets": widgets, "attention": [w for w in widgets if w["attention"]], "goals": gl, "brief": b,
         "freshness": [{"source": k.replace(".csv", "").replace("_", " ").capitalize(), "through": views.fresh_text(v)}
                       for k, v in fresh.items()],
     }

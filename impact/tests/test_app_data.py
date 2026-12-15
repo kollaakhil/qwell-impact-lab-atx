@@ -56,3 +56,22 @@ class FirstPaint(unittest.TestCase):
         src = (Path(__file__).resolve().parents[2] / "web" / "src" / "ui.tsx").read_text()
         self.assertNotIn("requestAnimationFrame", src)
         self.assertIn("isAnimationActive={false}", (Path(__file__).resolve().parents[2] / "web" / "src" / "Leadership.tsx").read_text())
+
+
+class WidgetOrder(unittest.TestCase):
+    """Leadership widgets are ordered from data only: off track, at risk, grant applications still being
+    prepared (nearest deadline first), then on track (closest to its goal first)."""
+    def test_order(self):
+        export_views.export()
+        w = json.loads((export_views.DATA / "leadership.json").read_text())["widgets"]
+        band = {"off_track": 0, "at_risk": 1}
+        keys = [(0 if x["status"] == "off_track" else 1 if x["status"] == "at_risk" and x["kind"] == "goal"
+                 else 2 if x["kind"] == "grant" else 3) for x in w]
+        self.assertEqual(keys, sorted(keys))
+        grants = [x for x in w if x["kind"] == "grant"]
+        days = [int(x["why"].split()[2]) for x in grants]
+        self.assertEqual(days, sorted(days))
+        att = [x for x in w if x["attention"]]
+        self.assertEqual(w[:len(att)], att, "everything needing attention comes first")
+        for x in att:
+            self.assertTrue(x["status"] in band or (x["kind"] == "grant" and int(x["why"].split()[2]) <= 21))
