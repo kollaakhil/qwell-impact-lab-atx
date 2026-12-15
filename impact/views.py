@@ -102,11 +102,11 @@ button{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 1
 .tabs label{{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:650;cursor:pointer}}
 .tabs input:checked+label{{background:var(--ink);color:#fff;border-color:var(--ink)}}
 .tabs input:focus-visible+label{{outline:3px solid var(--pinkt);outline-offset:2px}}
-.panels{{flex-basis:100%}}.panels>section{{display:none}}
+.panels{{flex-basis:100%;min-width:0;max-width:100%}}.grid>*,.card,section{{min-width:0}}main{{overflow-wrap:anywhere}}.panels>section{{display:none}}
 {''.join(f"#m{i}:checked~.panels #p{i}{{{{display:block}}}}" for i in range(6)).replace('{{', '{').replace('}}', '}')}
 .pass{{color:#17502D;font-weight:800}}
 footer{{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:18px 0 30px}}
-@media (max-width:640px){{.goal{{grid-template-columns:1fr}}.goal .val{{text-align:left}}h2{{font-size:20px}}.card{{padding:16px}}}}
+@media (max-width:640px){{.sgrid{{min-width:480px}}.sgrid th:first-child{{width:104px;white-space:normal}}nav a{{padding:6px 10px}}.goal{{grid-template-columns:1fr}}.goal .val{{text-align:left}}h2{{font-size:20px}}.card{{padding:16px}}}}
 @media (prefers-reduced-motion:reduce){{*{{transition:none!important;animation:none!important}}}}
 @media print{{header.site,nav,footer,.skip,button,.noprint{{display:none!important}}body{{background:#fff;font-size:12pt}}
 .card{{border:1px solid #ccc;break-inside:avoid}}main{{padding:0}}.hero{{font-size:72pt}}details.how{{display:none}}}}
