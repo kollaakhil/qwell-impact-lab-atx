@@ -41,11 +41,19 @@ def esc(x) -> str:
 def page(title: str, body: str, audience: str) -> str:
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)}</title><style>{CSS}</style></head><body><main>
-<nav><a href="index.html">All views</a><a href="leadership.html">Leadership (private)</a><a href="sponsor.html">Sponsor</a><a href="civic.html">Civic partner</a></nav>
+{paused_banner()}<nav><a href="index.html">All views</a><a href="leadership.html">Leadership (private)</a><a href="sponsor.html">Sponsor</a><a href="civic.html">Civic partner</a></nav>
 <p><span class="tag fict">{esc(FICTIONAL)}</span> <span class="tag">Audience: {esc(audience)}</span></p>
 {body}
 <p class="meta">Built {esc(ledger.now_iso())} from the QWELL impact ledger. Every number on this page comes from the same append-only ledger as every other view.</p>
 </main></body></html>"""
+
+
+def paused_banner() -> str:
+    from .sponsor_update import paused
+    if not paused():
+        return ""
+    return ('<div class="card alert" style="background:#24212B;color:#fff"><b>Paused.</b> No drafts or outbox posts until '
+            'someone runs <code>python -m impact resume</code>. Views still update from the ledger.</div>')
 
 
 def metric_card(label, value_html, period, definition, denominator, updated, extra="") -> str:
@@ -236,9 +244,21 @@ def build_leadership() -> dict:
                     "Volunteer roster at the end of the week", fresh.get("volunteer_shifts.csv", "2026-11-29")),
     ])
     fresh_rows = "".join(f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in fresh.items())
+    try:
+        from . import brief as _brief
+        b = _brief.build()
+        brief_html = ('<div class="card"><h2 style="margin-top:0">Monday brief</h2><h3>Progress this week</h3><ul>'
+                      + "".join(f"<li>{esc(x)}</li>" for x in b["progress"]) + "</ul><h3>Next action</h3><p>"
+                      + esc(b["next_action"]) + "</p><h3>Needs your judgment</h3><ul>"
+                      + "".join(f"<li>{esc(x)}</li>" for x in b["judgment"])
+                      + '</ul><p class="meta">Every number checked against the ledger. Also in brief.md.</p></div>')
+    except SystemExit as e:
+        brief_html = f'<div class="card alert">{esc(e)}</div>'
+    except Exception:
+        brief_html = ""
     body = f"""<h1>Leadership view: what changed this week</h1>
 <p class="sub">Private to QWELL leadership. Latest source date <b>{esc((drop or {}).get('latest_source_date_after', '2026-11-29'))}</b>.</p>
-{exc_html}
+{exc_html}{brief_html}
 <h2>Goals</h2><div class="card"><table><tr><th>Goal</th><th>Objective</th><th>Target</th><th>Current (previous → now)</th><th>Status</th><th>Owner</th><th>Period</th><th>As of</th></tr>{goal_rows}</table>
 {('<p class="meta"><b>Grant deadline.</b> ' + esc(grant['status_rule']) + ' Owner: ' + esc(grant['owner_role']) + '.</p>') if grant else ''}</div>
 <h2>Service delivered (not a wellbeing outcome)</h2><div class="grid">{service_cards}</div>

@@ -6,6 +6,10 @@
     python -m impact sponsor-update             # draft (Claude or template), check, person approves, outbox
     python -m impact audit                      # privacy checks incl. the pack's disclosure scorer
     python -m impact serve                      # http://127.0.0.1:8000
+    python -m impact brief                      # the Executive Director's Monday brief (no model needed)
+    python -m impact donor-update               # reuse the approved number as Alex's program update (honors the pause)
+    python -m impact demo                       # scripted walk-through for the 8:20 demo (stops before approvals)
+    python -m impact export                     # portable CSV + JSON of the ledger and approved updates
     python -m impact pause | resume             # stop / allow every agent action and outbox post
 """
 from __future__ import annotations
@@ -18,7 +22,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import gate, ledger, sponsor_update, views
+from . import brief, donor_update, gate, ledger, sponsor_update, views
 
 ROOT = gate.ROOT
 
@@ -149,6 +153,59 @@ def cmd_audit():
     sys.exit(0 if r.returncode == 0 and t.returncode == 0 else 1)
 
 
+def cmd_brief():
+    b = brief.build()
+    views.build_leadership()
+    print(b["markdown"])
+    print("Saved: impact/out/brief.md (also on the leadership page)")
+
+
+def cmd_export():
+    import sqlite3
+    views.OUT.mkdir(exist_ok=True)
+    con = ledger.connect()
+    rows = con.execute("SELECT seq, source, key, batch, ingested_at, payload FROM ingest ORDER BY seq").fetchall()
+    con.close()
+    with open(views.OUT / "ledger_export.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["seq", "source", "key", "batch", "ingested_at", "payload_json"])
+        w.writerows(rows)
+    data = {"ledger": [{"seq": r[0], "source": r[1], "key": r[2], "batch": r[3], "ingested_at": r[4],
+                        "row": json.loads(r[5])} for r in rows],
+            "events": ledger.events(10000)}
+    for name in ("approved_update.json", "sponsor.json", "leadership.json"):
+        p = views.OUT / name
+        if p.exists():
+            data[name.replace(".json", "")] = json.loads(p.read_text())
+    (views.OUT / "export.json").write_text(json.dumps(data, indent=2, default=str))
+    print(f"Exported {len(rows)} ledger rows: impact/out/ledger_export.csv and impact/out/export.json "
+          "(plus survey_civic_partner.csv, sponsor_update.md, brief.md).")
+
+
+def cmd_demo():
+    t_all = time.time()
+    def step(title):
+        print(f"\n=== {title} ===")
+    step("1. Start clean");                       cmd_reset()
+    step("2. Sponsor question: Dec 7 and Dec 8");  cmd_add_day("2026-12-07", "12", "9"); cmd_add_day("2026-12-08", "8", "6")
+    step("3. Live: Dec 9 arrives");               cmd_add_day("2026-12-09", "5", "3")
+    step("4. The same day again");                cmd_add_day("2026-12-09", "5", "3")
+    step("5. Monday export (live drop)");         cmd_update(str(gate.DASH / "live-drop"))
+    step("6. The same export again");             cmd_update(str(gate.DASH / "live-drop"))
+    step("7. Monday brief for Clayton");          cmd_brief()
+    step("8. Privacy audit")
+    try:
+        cmd_audit()
+    except SystemExit as e:
+        if e.code:
+            print("AUDIT FAILED")
+    step("9. Sponsor update")
+    d = sponsor_update.draft()
+    print("Draft: " + d["sentence"] + f"\n  written by {d['source']}; every number checked; awaiting your approval: "
+          "run `python -m impact sponsor-update` and type y.")
+    print(f"\nWhole story in {time.time() - t_all:.1f}s. Sponsor update: about 45 min by hand → under 1 s, plus a person's review.")
+
+
 def cmd_serve(port: str = "8000"):
     import functools
     import http.server
@@ -178,11 +235,21 @@ def main(argv):
         cmd_audit()
     elif cmd == "serve":
         cmd_serve(*args[:1])
+    elif cmd == "brief":
+        cmd_brief()
+    elif cmd == "donor-update":
+        donor_update.run()
+    elif cmd == "demo":
+        cmd_demo()
+    elif cmd == "export":
+        cmd_export()
     elif cmd == "pause":
         sponsor_update.PAUSE_FILE.write_text("Paused: no agent drafts or outbox posts until this file is removed.\n")
+        views.build_all()
         print("Paused. Remove impact/PAUSED (or run: python -m impact resume) to resume.")
     elif cmd == "resume":
         sponsor_update.PAUSE_FILE.unlink(missing_ok=True)
+        views.build_all()
         print("Resumed.")
     elif cmd == "log":
         for e in ledger.events():
