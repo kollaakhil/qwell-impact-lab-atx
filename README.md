@@ -1,3 +1,5 @@
+> **Team project: QWELL Impact Ledger (Track 3, Impact Dashboards).** See [`impact/README.md`](impact/README.md) to run the demo and [`SUBMISSION.md`](SUBMISSION.md) for the submission. The rest of this repo is the event's starter pack.
+
 # QWELL × Claude Code Impact Lab, Austin
 
 **Monday, December 14, 2026 · 5 to 9 pm · Station Austin · with QWELL Community Foundation**
