@@ -118,3 +118,14 @@ class Pages(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CivicCellText(unittest.TestCase):
+    """The app picks black or white text per cell from the actual background hex (web/src/Civic.tsx textOn).
+    The same hexes are used in light and dark themes, so one check covers both."""
+    def test_best_text_reaches_aa_on_every_step(self):
+        for bg, _ in views.SCALE:
+            best = max(contrast("#191919", bg), contrast("#FFFFFF", bg))
+            self.assertGreaterEqual(best, 4.5, bg)
+            pick = "#191919" if contrast("#191919", bg) >= contrast("#FFFFFF", bg) else "#FFFFFF"
+            self.assertEqual(pick.upper(), dict(views.SCALE)[bg].upper(), f"{bg}: views.SCALE text colour should match the app's choice")

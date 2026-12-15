@@ -2,6 +2,11 @@ import { useState } from 'react'
 import { Download, Lock, Quote } from 'lucide-react'
 import { Panel, cx } from './ui'
 
+// WCAG text colour from the actual background hex: black or white, whichever has more contrast.
+const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+export const textOn = (bg: string) => ratio('#191919', bg) >= ratio('#ffffff', bg) ? '#191919' : '#ffffff'
+
 function Grid({ d, measure, seg }: { d: any; measure: any; seg: string }) {
   const periods = [...d.quarters, d.year]
   const rows = d.rows.filter((r: any) => r.measure === measure.key && r.segment === seg)
@@ -28,12 +33,12 @@ function Grid({ d, measure, seg }: { d: any; measure: any; seg: string }) {
             if (r.n == null) {
               const small = r.status.includes('fewer')
               return <td key={p}><div title={small ? 'Withheld: fewer than 10 people answered' : 'Withheld so a small group cannot be worked out'}
-                className={cx('rounded-lg px-1 py-2 text-center text-[13px] font-bold leading-tight', small ? 'hatch45' : 'hatch135', a === d.all && 'ring-2 ring-ink ring-inset')}>
+                className={cx('rounded-lg px-1 py-2 text-center text-[13px] font-bold leading-tight', small ? 'hatch45' : 'dots', a === d.all && 'ring-2 ring-ink ring-inset')}>
                 <Lock size={13} className="mr-1 inline -translate-y-px" aria-hidden />Withheld<span className="block text-xs font-medium">{small ? 'fewer than 10' : 'protects a small group'}</span></div></td>
             }
             const s = shade(r.value)
             return <td key={p}><div tabIndex={0} title={`${a}, ${p.replace('FY2026-', '')}: ${fmt(r.value)} from ${r.n.toLocaleString()} people`}
-              className={cx('rounded-lg px-1 py-2 text-center font-bold leading-tight transition-transform hover:scale-[1.04] tnum', a === d.all && 'ring-2 ring-ink ring-inset')} style={{ background: s.bg, color: s.fg }}>
+              className={cx('rounded-lg px-1 py-2 text-center font-bold leading-tight transition-transform hover:scale-[1.04] tnum', a === d.all && 'ring-2 ring-ink ring-inset')} style={{ background: s.bg, color: textOn(s.bg) }}>
               {fmt(r.value)}<span className="block text-xs font-medium">{r.n.toLocaleString()} people</span></div></td>
           })}</tr>)}</tbody></table></div>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[14px] text-muted"><span>Lighter</span>
@@ -54,8 +59,8 @@ export function Civic({ d }: { d: any }) {
         <Panel id="h-protect" title="How small groups are protected" className="lg:col-span-8">
           <p className="m-0"><strong>{d.primary_withheld} cell is withheld because fewer than 10 people answered</strong>, plus <strong>{d.complementary_withheld} more</strong> so it can't be worked out by subtracting from the totals. Disclosure check: <strong>✓ passed</strong>.</p>
           <div className="mt-3 flex flex-wrap gap-4 text-[14px] text-muted">
-            <span className="inline-flex items-center gap-2"><span className="hatch45 h-6 w-9 rounded" />Withheld: fewer than 10 people</span>
-            <span className="inline-flex items-center gap-2"><span className="hatch135 h-6 w-9 rounded" />Withheld to protect a small group</span>
+            <span className="inline-flex items-center gap-2"><span className="hatch45 h-6 w-9 rounded" />Withheld: fewer than 10 people (striped)</span>
+            <span className="inline-flex items-center gap-2"><span className="dots h-6 w-9 rounded" />Withheld to protect a small group (dotted)</span>
             <span className="inline-flex items-center gap-2"><span className="h-6 w-9 rounded ring-2 ring-ink ring-inset" />Greater Austin total</span></div>
         </Panel>
         <Panel id="h-use" title="Use this data" className="lg:col-span-4">

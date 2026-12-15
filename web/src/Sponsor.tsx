@@ -11,7 +11,7 @@ export function Sponsor({ d, staff }: { d: any; staff: boolean }) {
   const copy = () => navigator.clipboard?.writeText(sentence || '').then(() => setMsg('Copied to clipboard'), () => setMsg('Select the text and copy it'))
   const below = d.goal != null && d.rate != null && d.rate < d.goal
   return (
-    <div className="max-w-[880px]">
+    <div className="mx-auto max-w-[880px]">
       {staff && (
         <div className="noprint sticky top-[62px] z-30 mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-accent bg-accent-soft p-3">
           <p className="m-0 mr-auto inline-flex items-center gap-2 font-bold"><ShieldCheck size={18} aria-hidden />Staff preview: this is what the sponsor sees</p>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowUpRight, Check, AlertTriangle, X, Moon, Sun, Minus } from 'lucide-react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -13,21 +13,9 @@ export function Panel({ title, children, className, action, id }: { title?: Reac
   )
 }
 
-const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** Counts up to the value once on mount; shows the final value at once under reduced motion. */
+/** Shows the final value immediately (no count-up), so no screenshot or reader ever sees a wrong number. */
 export function NumberTicker({ value, decimals = 0, prefix = '', suffix = '' }: { value: number; decimals?: number; prefix?: string; suffix?: string }) {
-  const [v, setV] = useState(reduced() ? value : 0)
-  const raf = useRef(0)
-  useEffect(() => {
-    if (reduced()) { setV(value); return }
-    const t0 = performance.now(), d = 700
-    const step = (t: number) => { const k = Math.min(1, (t - t0) / d); setV(value * (1 - Math.pow(1 - k, 3))); if (k < 1) raf.current = requestAnimationFrame(step) }
-    raf.current = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf.current)
-  }, [value])
-  const fmt = v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-  return <span className="tnum" aria-label={`${prefix}${value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`}><span aria-hidden="true">{prefix}{fmt}{suffix}</span></span>
+  return <span className="tnum">{prefix}{value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>
 }
 
 /** Change chip: arrow icon + words + a status dot that says whether the move is good. */
@@ -64,7 +52,7 @@ export function GoalBar({ value, target, max, warn, label, tick }: { value: numb
   return (
     <div role="img" aria-label={label} className="pb-5 pt-2">
       <div className="relative h-2.5 rounded-full bg-surface">
-        <div className={cx('h-full rounded-full transition-[width] duration-700', warn ? 'bg-accent' : 'bg-ink')} style={{ width: `${w}%` }} />
+        <div className={cx('h-full rounded-full', warn ? 'bg-accent' : 'bg-ink')} style={{ width: `${w}%` }} />
         <div className="absolute -top-1.5 -bottom-1.5 w-[3px] rounded bg-ink" style={{ left: `calc(${t}% - 1px)` }} />
         <div className="absolute top-4 -translate-x-1/2 whitespace-nowrap text-xs font-bold" style={{ left: `${t}%` }} aria-hidden>{tick}</div>
       </div>

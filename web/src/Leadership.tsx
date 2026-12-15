@@ -31,7 +31,7 @@ function Trend({ d }: { d: any }) {
                 <YAxis domain={[d.axis_floor, 100]} ticks={[60, 70, 80, 90, 100].filter(t => t >= d.axis_floor)} tickFormatter={v => `${v}%`}
                   tick={{ fill: 'var(--muted)', fontSize: 13 }} tickLine={false} axisLine={false} width={52} />
                 <Tooltip content={<TrendTip />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} />
-                <Line type="monotone" dataKey="rate" stroke="var(--ink)" strokeWidth={2.5} isAnimationActive={!matchMedia('(prefers-reduced-motion: reduce)').matches}
+                <Line type="monotone" dataKey="rate" stroke="var(--ink)" strokeWidth={2.5} isAnimationActive={false}
                   dot={(p: any) => <circle key={p.index} cx={p.cx} cy={p.cy} r={p.index === pts.length - 1 ? 7 : 4} fill={p.payload.rate < 75 ? 'var(--accent)' : 'var(--ink)'} stroke="var(--card)" strokeWidth={2} />}
                   activeDot={{ r: 8, stroke: 'var(--card)', strokeWidth: 2, fill: 'var(--ink)' }} />
                 <ReferenceDot x={prev.short} y={prev.rate} r={0} label={{ value: `${prev.rate}%`, position: 'top', fill: 'var(--ink)', fontSize: 14, fontWeight: 700 }} />

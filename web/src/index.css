@@ -20,7 +20,8 @@ html{font-size:16px}
 body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
 .tnum{font-variant-numeric:tabular-nums}
-.hatch45{background:repeating-linear-gradient(45deg,var(--hatch-a) 0 6px,var(--hatch-b) 6px 12px)}
+.hatch45{background:repeating-linear-gradient(45deg,var(--hatch-a) 0 4px,var(--hatch-b) 4px 10px)}
+.dots{background-color:var(--hatch-a);background-image:radial-gradient(var(--hatch-b) 2px,transparent 2.5px);background-size:8px 8px}
 .hatch135{background:repeating-linear-gradient(135deg,var(--hatch-a) 0 6px,var(--hatch-b) 6px 12px)}
 .recharts-wrapper *:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
