@@ -129,6 +129,8 @@ def cmd_update(folder: str):
     if dec:
         print(f"Exception for leadership: {dec['what_changed']}\nDecision: {dec['decision']}\nOwner: {dec['owner']}")
     print(f"Civic survey view: {out['civic']['primary_withheld']} small cell withheld + {out['civic']['complementary_withheld']} complementary; recoverable after audit: {out['civic']['audit_recoverable_after']}")
+    from . import export_views
+    export_views.export()
     print(f"Leadership, sponsor and civic views rebuilt in {time.time() - t0:.2f}s (source update → usable view).")
     ledger.log_event("views_built", {"seconds": round(time.time() - t0, 3)})
     print("Next: python -m impact sponsor-update   (draft, check, you approve)")
@@ -203,16 +205,14 @@ def cmd_demo():
     d = sponsor_update.draft()
     print("Draft: " + d["sentence"] + f"\n  written by {d['source']}; every number checked; awaiting your approval: "
           "run `python -m impact sponsor-update` and type y.")
+    from . import export_views
+    export_views.export()
     print(f"\nWhole story in {time.time() - t_all:.1f}s. Sponsor update: about 45 min by hand → under 1 s, plus a person's review.")
 
 
 def cmd_serve(port: str = "8000"):
-    import functools
-    import http.server
-    views.OUT.mkdir(exist_ok=True)
-    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(views.OUT))
-    print(f"Serving impact/out on http://127.0.0.1:{port}/  (Ctrl+C to stop)")
-    http.server.ThreadingHTTPServer(("127.0.0.1", int(port)), h).serve_forever()
+    from . import server
+    server.serve(int(port))
 
 
 def main(argv):
@@ -239,6 +239,9 @@ def main(argv):
         cmd_brief()
     elif cmd == "donor-update":
         donor_update.run()
+    elif cmd == "export-views":
+        from . import export_views
+        print("Wrote impact/out/data/: " + ", ".join(export_views.export()))
     elif cmd == "demo":
         cmd_demo()
     elif cmd == "export":

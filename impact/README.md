@@ -57,3 +57,18 @@ Outputs land in `impact/out/`: `leadership.html/.json`, `sponsor.html/.json`, `c
 - `impact/brief.py`: the Executive Director's Monday brief. It has no model; every number comes from the ledger and is cross-checked before the brief is written.
 - `impact/donor_update.py`: turns the approved number into a track 2 program update. It reads `GET /contact-preferences` per purpose (Alex: program updates opted in, fundraising appeals paused on 2026-12-08), never drafts an appeal, and records each approval in the ledger so a replay can't send twice.
 - `impact/tests/`: tests that a disallowed field is refused, small counts are withheld not zeroed, internal-only measures never leave, and no hidden survey cell can be recovered.
+
+## The modern app (React)
+
+```bash
+python mock-api/server.py          # in one terminal
+python -m impact demo              # builds the ledger and impact/out/data/*.json
+python -m impact serve             # open http://127.0.0.1:8000/app/
+```
+
+`impact/app/` is the built app, committed, so a fresh clone needs no Node or network. To change it:
+`cd web && npm install && npm run build`. The app reads only `impact/out/data/*.json`, which
+`python -m impact export-views` writes through the same release gate and suppression as the static views.
+Served by `python -m impact serve`, leadership gets decision buttons and an action queue; nothing reaches the
+mock outbox until a person clicks Approve, a replay sends nothing twice, and `python -m impact pause` blocks every action.
+The sponsor's exported page never contains staff controls.
