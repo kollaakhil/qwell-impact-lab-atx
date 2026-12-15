@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CalendarClock, Inbox, Send, Trash2, UserRound } from 'lucide-react'
-import { Delta, GoalBar, NumberTicker, Panel, StatusBadge, cx } from './ui'
+import { Delta, GoalBar, NumberTicker, Panel, Sparkline, StatusBadge, cx } from './ui'
 import { api, type QItem } from './api'
 
 function TrendTip({ active, payload }: any) {
@@ -111,10 +111,10 @@ export function Leadership({ d, staff, onChange }: { d: any; staff: boolean; onC
       <p className="mb-5 mt-2 max-w-[75ch] text-lg text-muted">Resource requests fulfilled fell below the {h.goal}% goal{h.first_time_weeks ? ` for the first time in ${h.first_time_weeks} weeks` : ''}, to <strong className="text-ink">{h.value}%</strong>. <strong className="text-ink">{d.attention.length} items need attention now.</strong></p>
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {d.kpis.map((k: any) => (
-          <div key={k.label} className="rounded-2xl border border-line bg-card p-4">
+          <div key={k.label} className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(16,16,20,.04),0_8px_24px_rgba(16,16,20,.05)]">
             <p className="m-0 text-xs font-bold uppercase tracking-[.07em] text-muted">{k.label}</p>
             <p className="my-1.5 text-[32px] font-extrabold leading-none tracking-tight"><NumberTicker value={k.value} decimals={k.unit === '%' ? 1 : 0} prefix={k.unit === '$' ? '$' : ''} suffix={k.unit === '%' ? '%' : ''} /></p>
-            <Delta now={k.value} prev={k.prev} unit={k.delta_unit} goodWhen={k.good_when} />
+            <div className="flex flex-wrap items-end justify-between gap-2"><Delta now={k.value} prev={k.prev} unit={k.delta_unit} goodWhen={k.good_when} /><Sparkline values={k.spark} label={k.label} /></div>
             <p className="mb-0 mt-2 text-[13px] text-muted">{k.sub}</p>
           </div>))}
       </div>

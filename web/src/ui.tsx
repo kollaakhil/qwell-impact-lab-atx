@@ -72,3 +72,21 @@ export function ThemeToggle() {
 export function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
   return <details className="group mt-3 text-sm text-muted"><summary className="cursor-pointer font-semibold text-ink">{summary}</summary><div className="mt-2">{children}</div></details>
 }
+
+/** Small trend line from released weekly values; no animation. Screen readers get the first and last value. */
+export function Sparkline({ values, label }: { values: number[]; label: string }) {
+  if (!values || values.length < 2) return null
+  const w = 120, h = 32, lo = Math.min(...values), hi = Math.max(...values)
+  const x = (i: number) => (i * w) / (values.length - 1), y = (v: number) => hi === lo ? h / 2 : h - 3 - ((v - lo) * (h - 6)) / (hi - lo)
+  const d = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  return (
+    <span className="block">
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true" className="overflow-visible">
+        <path d={`${d} L${w},${h} L0,${h} Z`} fill="var(--accent)" opacity={0.08} />
+        <path d={d} fill="none" stroke="var(--ink)" strokeWidth={1.75} strokeLinejoin="round" />
+        <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r={3} fill="var(--accent)" />
+      </svg>
+      <span className="sr-only">{label}: {values.length}-week trend from {values[0].toLocaleString('en-US')} to {values[values.length - 1].toLocaleString('en-US')}</span>
+    </span>
+  )
+}

@@ -22,18 +22,19 @@ export function Sponsor({ d, staff }: { d: any; staff: boolean }) {
         </div>)}
       <h1 className="mb-1 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold leading-tight tracking-tight">Your support at work: resource referrals</h1>
       <p className="mb-5 text-lg text-muted">A program update from QWELL for the sponsor of our resource referral program.</p>
-      <Panel className="mb-4">
-        {d.rate == null ? <p className="text-2xl font-bold">{d.rate_display || 'No days reported yet'}</p> : <>
-          <p className="m-0 text-xs font-bold uppercase tracking-[.07em] text-muted">Requests fulfilled</p>
-          <p className="m-0 text-[clamp(64px,11vw,108px)] font-extrabold leading-none tracking-[-.04em]"><NumberTicker value={d.rate} decimals={d.rate % 1 ? 1 : 0} suffix="%" /></p>
-          <p className="mb-1 mt-3 text-lg"><strong>{d.fulfilled} of {d.received}</strong> requests for a resource connection were fulfilled, {d.period}.
-            {d.goal != null && (below ? <> That is <strong>below the program's {d.goal}% goal</strong>, by {Math.round((d.goal - d.rate) * 10) / 10} points.</> : <> That meets the program's {d.goal}% goal.</>)}</p>
+      {d.rate == null ? <Panel className="mb-4"><p className="m-0 text-2xl font-bold">{d.rate_display || 'No days reported yet'}</p></Panel> : <>
+      <div className="mb-4 grid gap-4 sm:grid-cols-3">
+        <section aria-labelledby="h-rate" className={`relative overflow-hidden rounded-2xl border border-line bg-card p-5 shadow-[0_1px_2px_rgba(16,16,20,.04),0_8px_24px_rgba(16,16,20,.05)] before:absolute before:inset-x-0 before:top-0 before:h-1 sm:col-span-3 ${below ? 'before:bg-warning' : 'before:bg-good'}`}>
+          <h2 id="h-rate" className="m-0 text-xs font-bold uppercase tracking-[.07em] text-muted">Requests fulfilled · {d.period}</h2>
+          <p className="m-0 mt-1 text-[clamp(64px,10vw,104px)] font-extrabold leading-none tracking-[-.04em]"><NumberTicker value={d.rate} decimals={d.rate % 1 ? 1 : 0} suffix="%" /></p>
           {d.goal != null && <GoalBar value={d.rate} target={d.goal} max={100} warn={below} tick={`Goal ${d.goal}%`} label={`${d.rate} percent fulfilled; the goal is ${d.goal} percent`} />}
-          <dl className="m-0 flex flex-wrap gap-8">{[['Received', d.received], ['Fulfilled', d.fulfilled], ['Days included', d.days]].map(([k, v]) =>
-            <div key={k}><dt className="text-xs font-bold uppercase tracking-[.07em] text-muted">{k}</dt><dd className="m-0 text-2xl font-extrabold tnum">{v ?? 'Withheld'}</dd></div>)}</dl>
+          <p className="m-0 text-lg font-semibold">{d.goal != null ? (below ? `Below the ${d.goal}% goal by ${Math.round((d.goal - d.rate) * 10) / 10} pts` : `At or above the ${d.goal}% goal`) : ''}</p>
+          <p className="mb-0 mt-1 text-[15px] text-muted">{d.fulfilled} of {d.received} requests for a resource connection were fulfilled.</p>
           <Disclosure summary="How this is counted"><p className="m-0"><b className="text-ink">Definition:</b> {d.definition}. <b className="text-ink">Denominator:</b> {d.denominator}. <b className="text-ink">Updated:</b> {d.updated}.</p></Disclosure>
-        </>}
-      </Panel>
+        </section>
+        {[['Requests received', d.received], ['Requests fulfilled', d.fulfilled], ['Days included', d.days]].map(([k, v]) =>
+          <div key={k} className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(16,16,20,.04),0_8px_24px_rgba(16,16,20,.05)]"><p className="m-0 text-xs font-bold uppercase tracking-[.07em] text-muted">{k}</p><p className="mb-0 mt-1 text-[32px] font-extrabold leading-none tnum">{v ?? 'Withheld'}</p></div>)}
+      </div></>}
       <Panel id="h-one" title="In one sentence" className="mb-4">
         {sentence ? <>
           <blockquote id="update-text" className="m-0 rounded-r-xl border-l-4 border-accent bg-surface px-5 py-4 text-[19px] leading-relaxed">{sentence}</blockquote>
@@ -44,8 +45,8 @@ export function Sponsor({ d, staff }: { d: any; staff: boolean }) {
       </Panel>
       <h2 className="mb-3 mt-8 text-xl font-bold">What this means, and what it doesn't</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl bg-surface p-5"><h3 className="mt-0 text-base font-bold">It means</h3><p className="mb-0">People who asked for help were connected to a resource, such as housing or legal help, by the reporting cutoff.</p></div>
-        <div className="rounded-2xl bg-surface p-5"><h3 className="mt-0 text-base font-bold">It doesn't mean</h3><p className="mb-0">That anyone's wellbeing changed, or that requests equal people: one person can ask for more than one thing. Daily figures aren't shown, so a small day can't be worked out from the total.</p></div>
+        <div className="rounded-2xl border border-line bg-card p-5"><h3 className="mt-0 text-base font-bold">It means</h3><p className="mb-0">People who asked for help were connected to a resource, such as housing or legal help, by the reporting cutoff.</p></div>
+        <div className="rounded-2xl border border-line bg-card p-5"><h3 className="mt-0 text-base font-bold">It doesn't mean</h3><p className="mb-0">That anyone's wellbeing changed, or that requests equal people: one person can ask for more than one thing. Daily figures aren't shown, so a small day can't be worked out from the total.</p></div>
       </div>
     </div>
   )

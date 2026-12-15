@@ -49,6 +49,28 @@ function Grid({ d, measure, seg }: { d: any; measure: any; seg: string }) {
   )
 }
 
+function Summary({ d, measure }: { d: any; measure: any }) {
+  // Computed from PUBLISHED cells only: all respondents, full study year.
+  const rows = d.rows.filter((r: any) => r.measure === measure.key && r.segment === 'all_respondents' && r.period === d.year && r.n != null)
+  const total = rows.find((r: any) => r.area === d.all)
+  const areas = rows.filter((r: any) => r.area !== d.all).sort((a: any, b: any) => b.value - a.value)
+  const pct = measure.key.includes('pct') ? '%' : ''
+  const fmt = (v: number) => `${v.toFixed(pct ? 1 : 2)}${pct}`
+  const tiles: [string, string, string][] = []
+  if (total) tiles.push(['Greater Austin, full year', fmt(total.value), `${total.n.toLocaleString('en-US')} respondents`])
+  if (areas.length > 1) {
+    tiles.push(['Highest area', fmt(areas[0].value), areas[0].area])
+    tiles.push(['Lowest area', fmt(areas[areas.length - 1].value), areas[areas.length - 1].area])
+  }
+  tiles.push(['Cells withheld', `${d.primary_withheld} + ${d.complementary_withheld}`, 'small group + protective'])
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tiles.map(([k, v, sub]) => <div key={k} className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(16,16,20,.04),0_8px_24px_rgba(16,16,20,.05)]">
+        <p className="m-0 text-xs font-bold uppercase tracking-[.07em] text-muted">{k}</p><p className="mb-0 mt-1 text-[28px] font-extrabold leading-none tnum">{v}</p><p className="mb-0 mt-1.5 text-[13px] text-muted">{sub}</p></div>)}
+    </div>
+  )
+}
+
 export function Civic({ d }: { d: any }) {
   const [m, setM] = useState(0), [msg, setMsg] = useState('')
   const cite = `QWELL Community Foundation (2026). Community wellbeing in Greater Austin, study year Dec 1, 2025 – Nov 30, 2026. Fictional demo data; small groups withheld.`
@@ -78,6 +100,7 @@ export function Civic({ d }: { d: any }) {
           onKeyDown={e => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') setM((m + 1) % d.measures.length); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') setM((m + d.measures.length - 1) % d.measures.length) }}
           tabIndex={i === m ? 0 : -1} className={cx('rounded-full border px-4 py-2 font-semibold', i === m ? 'border-ink bg-ink text-card' : 'border-line bg-card hover:border-ink')}>{x.name}</button>)}
       </div>
+      <Summary d={d} measure={d.measures[m]} />
       <p className="mb-3 text-[15px] text-muted">{d.measures[m].explain} Rows are areas of Greater Austin; columns are quarters of the study year.</p>
       {Object.keys(d.segments).map(seg => <Grid key={seg} d={d} measure={d.measures[m]} seg={seg} />)}
       <Panel id="h-reach" title="Reach by area" className="mt-6">

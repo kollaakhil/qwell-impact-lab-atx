@@ -32,7 +32,7 @@ export default function App() {
   return (
     <>
       <a href="#main" className="absolute -left-[9999px] top-2 z-50 rounded-lg bg-ink px-3 py-2 text-card focus:left-3">Skip to content</a>
-      <header className="noprint sticky top-0 z-40 border-b border-line bg-card/85 backdrop-blur-md">
+      <header className="noprint glass sticky top-0 z-40 border-b border-line">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-3 px-6 py-2.5">
           <a href="#/leadership" className="mr-auto flex items-center gap-2.5 text-[17px] font-extrabold no-underline text-ink"><img src="../assets/qwell-logo.png" alt="" className="h-7 w-7" />QWELL impact</a>
           <nav aria-label="Views"><ul className="flex flex-wrap gap-0.5">

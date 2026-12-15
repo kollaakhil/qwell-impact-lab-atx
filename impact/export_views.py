@@ -86,18 +86,18 @@ def leadership() -> dict:
     kpis = []
     if len(pts) > 1:
         kpis.append({"label": "Requests fulfilled, 4 weeks", "value": pts[-1][1], "unit": "%", "prev": pts[-2][1],
-                     "delta_unit": "pts", "good_when": "up", "sub": f"{pts[-1][2]} of {pts[-1][3]} · goal 75%"})
+                     "delta_unit": "pts", "good_when": "up", "sub": f"{pts[-1][2]} of {pts[-1][3]} · goal 75%", "spark": [p[1] for p in pts]})
     if lw:
         kpis.append({"label": "Members active, 7 days", "value": int(lw["members_active_7d"]), "unit": "",
                      "prev": int(pw["members_active_7d"]) if pw else None, "delta_unit": "", "good_when": "up",
-                     "sub": "Week ending " + nice_date(lw["week_end"])})
+                     "sub": "Week ending " + nice_date(lw["week_end"]), "spark": [int(r["members_active_7d"]) for r in wk[-12:]]})
         kpis.append({"label": "Gifts this week", "value": round(float(lw["donations_usd"])), "unit": "$",
                      "prev": round(float(pw["donations_usd"])) if pw else None, "delta_unit": "$", "good_when": "up",
-                     "sub": f"{int(lw['gifts_count'])} gifts · includes Giving Tuesday"})
+                     "sub": f"{int(lw['gifts_count'])} gifts · includes Giving Tuesday", "spark": [round(float(r['donations_usd'])) for r in wk[-12:]]})
     if lv:
         kpis.append({"label": "Roster volunteers with no shift yet (joined since Dec 2025)", "value": int(lv["never_activated"]), "unit": "",
                      "prev": int(pv["never_activated"]) if pv else None, "delta_unit": "", "good_when": "down",
-                     "sub": f"of {int(lv['roster'])} on the roster · different from the website-signup pipeline count"})
+                     "sub": f"of {int(lv['roster'])} on the roster · different from the website-signup pipeline count", "spark": [int(r['never_activated']) for r in vol[-12:]]})
     widgets = rank_widgets(goals, goals[0]["as_of"] if goals else None)
     gl = []
     for g in sorted(goals, key=lambda g: (views.RISK_ORDER[g["status"]], g["goal_id"])):

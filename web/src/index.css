@@ -26,3 +26,10 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 .recharts-wrapper *:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.noprint{display:none!important}body{background:#fff;color:#000}}
+
+/* Soft brand-tinted backdrop behind the content (decorative; all text sits on solid cards). */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60rem 30rem at 85% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),
+             radial-gradient(50rem 26rem at -10% 10%,color-mix(in srgb,#2370cd 9%,transparent),transparent 70%)}
+.glass{background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px)}
+@media (prefers-reduced-transparency:reduce){.glass{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}body::before{display:none}}
