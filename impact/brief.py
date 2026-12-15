@@ -20,7 +20,11 @@ def _grant(grant_id: str) -> dict:
 
 
 def _nums(text: str) -> set[str]:
-    return {n.replace(",", "") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+    out = set()
+    for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text):
+        n = n.replace(",", "")
+        out.add(n if "." in n else str(int(n)))
+    return out
 
 
 def build() -> dict:
@@ -40,29 +44,29 @@ def build() -> dict:
     sponsor = views.sponsor_totals("business_partner")
 
     progress = [
-        f"Members active in the last 7 days: {int(w['members_active_7d']):,} (week {w['week_start']} to {w['week_end']}).",
+        f"Members active in the last 7 days: {int(w['members_active_7d']):,} (week of {views.nice_range(w['week_start'], w['week_end'])}).",
         f"Gifts this week: {int(w['gifts_count'])} totalling ${float(w['donations_usd']):,.0f}.",
         f"Resource requests fulfilled, last 4 weeks: {ful4} of {rec4} ({100 * ful4 / rec4:.1f}%), "
-        f"{last4[0]['week_start']} to {last4[-1]['week_end']}.",
-        f"Volunteers never activated: {v['never_activated']} (was {v_prev['never_activated']} a week earlier).",
+        f"{views.nice_range(last4[0]['week_start'], last4[-1]['week_end'])}.",
+        f"Roster volunteers with no shift yet: {v['never_activated']} (was {v_prev['never_activated']} a week earlier).",
     ]
     if sponsor["period_start"]:
-        progress.append(f"Sponsor referral program: {sponsor['rate_display']}, {sponsor['period_start']} to {sponsor['period_end']}.")
+        progress.append(f"Sponsor referral program: {sponsor['rate_display']}, {views.nice_range(sponsor['period_start'], sponsor['period_end'])}.")
     judgment = []
     if g07 and g07p and g07["status"] != g07p["status"]:
         judgment.append(f"G07 resource requests fulfilled fell from {g07p['current']}% to {g07['current']}% "
-                        f"({g07p['status'].replace('_', ' ')} to {g07['status'].replace('_', ' ')}; target {g07['target']}%). "
+                        f"({views.STATUS[g07p['status']].lower()} to {views.STATUS[g07['status']].lower()}; goal {g07['target']}%). "
                         f"Decide whether to add navigator hours to P5. Owner: CEO.")
     if gr:
-        judgment.append(f"GR002 {gr['funder']} letter of intent (${int(gr['amount_usd']):,}) is due {gr['deadline']} "
+        judgment.append(f"GR002 {gr['funder']} letter of intent (${int(gr['amount_usd']):,}) is due {views.nice_date(gr['deadline'])} "
                         f"and is still {gr['status']}. Owner: {gr['owner_role']}.")
     if g04:
         judgment.append(f"G04 volunteer activation is off track at {g04['current']}% against {g04['target']}%. "
                         f"Owner: {g04['owner_role']}.")
-    next_action = ("Clayton (CEO) decides on P5 navigator hours by 2026-12-16, so the App Partnerships Lead can "
+    next_action = ("Clayton (CEO) decides on P5 navigator hours by Wednesday, Dec 16, 2026, so the App Partnerships Lead can "
                    "send sponsors the next update with the same period and denominator.")
 
-    md = [f"# Monday brief for Clayton, as of {as_of}", "",
+    md = [f"# Monday brief for Clayton, data through {views.nice_date(as_of)}", "",
           "_Fictional data for the QWELL Impact Lab. Built from the impact ledger; every number below is checked against it._", "",
           "## Progress this week", *[f"- {p}" for p in progress], "",
           "## Next action", f"- {next_action}", "",

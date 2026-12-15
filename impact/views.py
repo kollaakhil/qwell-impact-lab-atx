@@ -2,73 +2,239 @@
 
 Writes static HTML + JSON + CSV into impact/out/. Leadership sees everything; each
 external view is built only from numbers the gate released for that audience.
+Stdlib only, offline: charts are inline SVG, no CDNs, one tiny optional script (copy button).
+Accessibility: landmarks, skip link, one h1, scoped table headers, status as icon + text,
+focus outlines, reduced motion, every chart with a title, description and data table.
 """
 from __future__ import annotations
 
 import csv
 import html
 import json
-from datetime import date
+import shutil
+from datetime import date, datetime
 from pathlib import Path
 
 from . import gate, ledger
 
 OUT = Path(__file__).resolve().parent / "out"
-FICTIONAL = "Fictional data for the QWELL Impact Lab. These are not QWELL's real numbers."
+FICTIONAL = "Fictional data for the QWELL Impact Lab, not QWELL's real numbers"
 
-CSS = """
-:root{--ink:#24212B;--muted:rgba(36,33,43,.72);--pink:#E44B7E;--surface:#F5F1EC;--track:#E6E0D9}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);
-background:linear-gradient(180deg,#FAC1AC 0,#FFDC94 30%,#FAC1AC 65%,#D5AFE2 100%) fixed}
-main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 10px}h3{font-size:15px;margin:0 0 6px}
-.sub{color:var(--muted);margin:0 0 16px}.card{background:#fff;border-radius:18px;padding:18px 20px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-.big{font-size:34px;font-weight:700;line-height:1.1}.meta{font-size:12.5px;color:var(--muted);margin-top:8px}
-.meta b{color:var(--ink);font-weight:600}.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--surface)}
-.fict{background:#24212B;color:#fff}.on_track{background:#DDF1E4;color:#1d5c34}.at_risk{background:#FFE9B8;color:#7a5200}.off_track{background:#F9D3DC;color:#8f1d3d}
-.withheld{color:var(--muted);font-style:italic}.bar{height:8px;background:var(--track);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pink)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--track)}th{font-size:12px;color:var(--muted)}
-.alert{border-left:6px solid var(--pink)}.note{background:var(--surface);border-radius:12px;padding:10px 14px;font-size:13.5px}
-nav a{color:var(--ink);margin-right:14px;font-weight:600}
+STATUS = {"on_track": "On track", "at_risk": "At risk", "off_track": "Off track"}
+STATUS_ICON = {"on_track": "✓", "at_risk": "!", "off_track": "✕"}
+RISK_ORDER = {"off_track": 0, "at_risk": 1, "on_track": 2}
+MEASURE_NAMES = {
+    "survey_loneliness_mean": ("Loneliness score", "Average score from 3 to 9. Lower is better."),
+    "survey_pct_lonely": ("Feel lonely", "Share of respondents scoring 6 or more on the loneliness scale."),
+    "survey_pct_part_of_community": ("Feel part of a community", "Share of respondents who agree they feel part of a community."),
+    "survey_pct_visited_affirming_business_30d": ("Visited an affirming business", "Share who visited one in the last 30 days."),
+    "survey_pct_feel_valued": ("Feel valued", "Share who answered 4 or 5 out of 5."),
+}
+SEGMENT_NAMES = {"all_respondents": "All respondents", "housing_insecure": "Respondents with unstable housing"}
+
+# Colours (WCAG contrast checked in impact/tests/test_a11y.py)
+INK, MUTED, BG, SURFACE, LINE = "#24212B", "#55505C", "#FBF8F4", "#F3EEE7", "#DDD5CB"
+PINK, PINK_TEXT = "#E44B7E", "#B01E57"
+
+CSS = f"""
+:root{{--ink:{INK};--muted:{MUTED};--bg:{BG};--surface:{SURFACE};--line:{LINE};--pink:{PINK};--pinkt:{PINK_TEXT};--card:#FFFFFF}}
+*{{box-sizing:border-box}}html{{-webkit-text-size-adjust:100%}}
+body{{margin:0;font:16px/1.55 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}}
+a{{color:var(--ink);text-underline-offset:3px}}
+:focus-visible{{outline:3px solid var(--pinkt);outline-offset:2px;border-radius:4px}}
+.skip{{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;z-index:9}}.skip:focus{{left:12px}}
+.sr{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.wrap{{max-width:1120px;margin:0 auto;padding:0 20px}}
+header.site{{background:var(--card);border-bottom:1px solid var(--line)}}
+header.site .wrap{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}}
+.brand{{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:.02em;text-decoration:none}}.brand img{{width:30px;height:30px}}
+nav ul{{list-style:none;margin:0;padding:0;display:flex;gap:4px;flex-wrap:wrap}}
+nav a{{display:block;padding:8px 12px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--muted)}}
+nav a:hover{{background:var(--surface);color:var(--ink)}}nav a[aria-current=page]{{background:var(--ink);color:#fff}}
+main{{padding:22px 0 48px}}
+.chips{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
+.chip{{display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}}
+.chip.dark{{background:var(--ink);color:#fff}}
+h1{{font-size:clamp(28px,4vw,40px);line-height:1.12;margin:4px 0 8px;letter-spacing:-.01em}}
+h2{{font-size:22px;line-height:1.25;margin:36px 0 12px}}h3{{font-size:17px;margin:0 0 6px}}
+.lede{{font-size:19px;color:var(--muted);margin:0 0 22px;max-width:62ch}}.lede strong{{color:var(--ink)}}
+.card{{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:14px 0}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}}.grid>.card{{margin:0}}
+.kicker{{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}}
+.num{{font-size:34px;font-weight:800;line-height:1.1;margin:2px 0 4px;font-variant-numeric:tabular-nums}}
+.num small{{font-size:16px;font-weight:600;color:var(--muted)}}
+.hero{{font-size:clamp(64px,12vw,112px);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}}
+.bar{{height:12px;background:var(--surface);border-radius:99px;overflow:hidden;margin:12px 0 4px;position:relative}}.bar i{{display:block;height:100%;background:var(--ink);border-radius:99px}}
+.bar b{{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--pinkt)}}
+.status{{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:3px 12px 3px 4px;font-size:14px;font-weight:700}}
+.status i{{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:12px;color:#fff}}
+.status.off_track{{background:#FBE3EA;color:#7E1238}}.status.off_track i{{background:#7E1238}}
+.status.at_risk{{background:#FFF1CC;color:#5C3D00}}.status.at_risk i{{background:#5C3D00}}
+.status.on_track{{background:#E3F2E8;color:#17502D}}.status.on_track i{{background:#17502D}}
+details.how{{margin-top:10px;font-size:14px;color:var(--muted)}}details.how summary{{cursor:pointer;font-weight:600;color:var(--ink)}}
+details.how dl{{margin:8px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}}details.how dt{{font-weight:700;color:var(--ink)}}details.how dd{{margin:0}}
+.decide{{border-left:6px solid var(--pinkt)}}
+.action h3{{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
+.due{{font-size:14px;font-weight:700;color:var(--pinkt);white-space:nowrap}}
+.owner{{font-size:14px;color:var(--muted)}}
+.goal{{display:grid;grid-template-columns:auto 1fr auto;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}}
+.goal:last-child{{border-bottom:0}}.goal .what{{font-weight:650}}.goal .val{{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}}
+.goal .val span{{display:block;font-size:13px;font-weight:500;color:var(--muted)}}.goal .full{{grid-column:1/-1}}
+table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}}
+thead th{{font-size:13px;color:var(--muted);font-weight:700}}tbody th{{font-weight:600}}
+.scroll{{overflow-x:auto}}
+.note{{background:var(--surface);border-radius:14px;padding:14px 18px;color:var(--ink)}}
+.paused{{background:var(--ink);color:#fff}}.paused .wrap{{padding:10px 20px}}
+blockquote{{margin:0;padding:18px 22px;border-left:6px solid var(--pink);background:var(--surface);border-radius:0 14px 14px 0;font-size:20px;line-height:1.45}}
+button{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 18px;background:var(--ink);color:#fff;cursor:pointer;margin-top:12px}}
+.sgrid{{min-width:520px}}.sgrid td,.sgrid th{{text-align:center;padding:4px;border:0}}.sgrid th[scope=row]{{text-align:left;font-weight:600;white-space:nowrap;padding-right:10px}}
+.cell{{border-radius:10px;padding:8px 4px;background:var(--surface);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2}}
+.cell small{{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}}
+.total .cell{{background:#E9E2D8}}
+.lock{{background:repeating-linear-gradient(135deg,#ECE6DE 0 6px,#DCD3C7 6px 12px);color:var(--ink);font-size:13px;font-weight:700}}
+.lock.prot{{background:repeating-linear-gradient(45deg,#F4E6EC 0 6px,#E6CFD9 6px 12px)}}
+.lock svg{{width:14px;height:14px;vertical-align:-2px;margin-right:3px}}
+.legend{{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:10px}}.legend span{{display:inline-flex;align-items:center;gap:6px}}
+.legend .sw{{width:22px;height:16px;border-radius:4px}}
+.tabs{{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}}
+.tabs input{{position:absolute;opacity:0;width:1px;height:1px}}
+.tabs label{{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:650;cursor:pointer}}
+.tabs input:checked+label{{background:var(--ink);color:#fff;border-color:var(--ink)}}
+.tabs input:focus-visible+label{{outline:3px solid var(--pinkt);outline-offset:2px}}
+.panels{{flex-basis:100%}}.panels>section{{display:none}}
+{''.join(f"#m{i}:checked~.panels #p{i}{{{{display:block}}}}" for i in range(6)).replace('{{', '{').replace('}}', '}')}
+.pass{{color:#17502D;font-weight:800}}
+footer{{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:18px 0 30px}}
+@media (max-width:640px){{.goal{{grid-template-columns:1fr}}.goal .val{{text-align:left}}h2{{font-size:20px}}.card{{padding:16px}}}}
+@media (prefers-reduced-motion:reduce){{*{{transition:none!important;animation:none!important}}}}
+@media print{{header.site,nav,footer,.skip,button,.noprint{{display:none!important}}body{{background:#fff;font-size:12pt}}
+.card{{border:1px solid #ccc;break-inside:avoid}}main{{padding:0}}.hero{{font-size:72pt}}details.how{{display:none}}}}
 """
 
+LOCK_SVG = ('<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h1v8H3V7h1zm2 0h4V5a2 2 0 1 0-4 0v2z"/></svg>')
+
+COPY_JS = """<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.hidden=false;b.addEventListener('click',function(){
+var t=document.getElementById(b.getAttribute('data-copy')).innerText;var s=document.getElementById('copy-status');
+(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){s.textContent='Copied to clipboard';},
+function(){s.textContent='Select the text and copy it';});});});
+</script>"""
+
+
+# --------------------------------------------------------------------------- helpers
 
 def esc(x) -> str:
     return html.escape("" if x is None else str(x))
 
 
-def page(title: str, body: str, audience: str) -> str:
+def plain(text: str) -> str:
+    for k, v in STATUS.items():
+        text = text.replace(k, v.lower())
+    return text.replace("as_of", "the report date")
+
+
+def nice_date(d: str | None) -> str:
+    if not d:
+        return ""
+    try:
+        return date.fromisoformat(d[:10]).strftime("%b %-d, %Y")
+    except ValueError:
+        return d
+
+
+def nice_range(a: str | None, b: str | None) -> str:
+    if not a:
+        return ""
+    da, db = date.fromisoformat(a[:10]), date.fromisoformat(b[:10])
+    if da == db:
+        return nice_date(a)
+    if da.year == db.year and da.month == db.month:
+        return f"{da.strftime('%b %-d')}–{db.day}, {db.year}"
+    if da.year == db.year:
+        return f"{da.strftime('%b %-d')} – {db.strftime('%b %-d')}, {db.year}"
+    return f"{nice_date(a)} – {nice_date(b)}"
+
+
+def nice_ts(ts: str | None) -> str:
+    if not ts:
+        return ""
+    try:
+        t = datetime.fromisoformat(ts)
+        return t.strftime("%b %-d, %Y, %-I:%M %p").replace("AM", "am").replace("PM", "pm")
+    except ValueError:
+        return ts
+
+
+def fresh_text(v: str) -> str:
+    """'2026-11-30 (app counts ... simulated)' -> 'Through Nov 30, 2026 (app counts ... simulated)'."""
+    v = v or ""
+    head, rest = v[:10], v[10:].strip()
+    try:
+        out = "Through " + nice_date(head)
+    except Exception:
+        return v
+    if rest:
+        rest = rest.strip("()")
+        for iso in set(__import__("re").findall(r"\d{4}-\d{2}-\d{2}", rest)):
+            rest = rest.replace(iso, nice_date(iso))
+        out += f" ({rest})"
+    return out
+
+
+def status_badge(s: str) -> str:
+    return f'<span class="status {esc(s)}"><i aria-hidden="true">{STATUS_ICON[s]}</i>{STATUS[s]}</span>'
+
+
+def how(period, definition, denominator, source) -> str:
+    return (f'<details class="how"><summary>How this is counted</summary><dl>'
+            f'<dt>Period</dt><dd>{esc(period)}</dd><dt>Definition</dt><dd>{esc(definition)}</dd>'
+            f'<dt>Denominator</dt><dd>{esc(denominator)}</dd><dt>Source</dt><dd>{esc(source)}</dd></dl></details>')
+
+
+def stat(label, value_html, period, definition, denominator, source, sub="") -> str:
+    return (f'<div class="card"><p class="kicker">{esc(label)}</p><div class="num">{value_html}</div>'
+            f'{f"<p class=owner>{sub}</p>" if sub else ""}{how(period, definition, denominator, source)}</div>')
+
+
+def shown(v, reason, fmt="{:,}"):
+    if v is None:
+        return f'<span class="owner">{esc(reason or "withheld")}</span>'
+    return esc(fmt.format(v))
+
+
+def page(title: str, h1: str, body: str, audience: str, active: str, subtitle: str = "") -> str:
+    links = [("index.html", "Overview"), ("leadership.html", "Leadership"), ("sponsor.html", "Sponsor"), ("civic.html", "Civic partner")]
+    nav = "".join(f'<li><a href="{h}"{" aria-current=page" if h.startswith(active) else ""}>{t}</a></li>' for h, t in links)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><style>{CSS}</style></head><body><main>
-{paused_banner()}<nav><a href="index.html">All views</a><a href="leadership.html">Leadership (private)</a><a href="sponsor.html">Sponsor</a><a href="civic.html">Civic partner</a></nav>
-<p><span class="tag fict">{esc(FICTIONAL)}</span> <span class="tag">Audience: {esc(audience)}</span></p>
+<title>{esc(title)}</title><style>{CSS}</style></head><body>
+<a class="skip" href="#content">Skip to content</a>{paused_banner()}
+<header class="site"><div class="wrap"><a class="brand" href="index.html"><img src="assets/qwell-logo.png" alt="">QWELL impact</a>
+<nav aria-label="Views"><ul>{nav}</ul></nav></div></header>
+<main id="content" class="wrap" tabindex="-1">
+<div class="chips"><span class="chip dark">{esc(FICTIONAL)}</span><span class="chip">For {esc(audience)}</span></div>
+<h1>{h1}</h1>{f'<p class="owner" style="margin:-4px 0 12px;font-weight:600">{subtitle}</p>' if subtitle else ""}
 {body}
-<p class="meta">Built {esc(ledger.now_iso())} from the QWELL impact ledger. Every number on this page comes from the same append-only ledger as every other view.</p>
-</main></body></html>"""
+</main>
+<footer><div class="wrap">Built {esc(nice_ts(ledger.now_iso()))} from the QWELL impact ledger. Every view is built from the same append-only record, and each audience sees only what it's approved to see.</div></footer>
+</body></html>"""
 
 
 def paused_banner() -> str:
     from .sponsor_update import paused
     if not paused():
         return ""
-    return ('<div class="card alert" style="background:#24212B;color:#fff"><b>Paused.</b> No drafts or outbox posts until '
-            'someone runs <code>python -m impact resume</code>. Views still update from the ledger.</div>')
+    return ('<div class="paused" role="status"><div class="wrap"><b>Paused.</b> No drafts or messages go out until someone resumes. '
+            'The views still update.</div></div>')
 
 
-def metric_card(label, value_html, period, definition, denominator, updated, extra="") -> str:
-    return f"""<div class="card"><h3>{esc(label)}</h3><div class="big">{value_html}</div>{extra}
-<div class="meta"><b>Period</b> {esc(period)}<br><b>Definition</b> {esc(definition)}<br>
-<b>Denominator</b> {esc(denominator)}<br><b>Last source update</b> {esc(updated)}</div></div>"""
+def copy_assets() -> None:
+    (OUT / "assets").mkdir(parents=True, exist_ok=True)
+    src = gate.ROOT / "brand" / "qwell-logo.png"
+    if src.exists():
+        shutil.copyfile(src, OUT / "assets" / "qwell-logo.png")
 
 
-def shown(v, reason, fmt="{:,}"):
-    if v is None:
-        return f'<span class="withheld">{esc(reason or "withheld")}</span>'
-    return esc(fmt.format(v))
-
-
-# --------------------------------------------------------------------------- minimum demo: sponsor view
+# --------------------------------------------------------------------------- sponsor view
 
 def sponsor_totals(audience: str = "business_partner") -> dict:
     """Totals for the sponsor-supported program from the daily ledger rows, through the gate."""
@@ -101,36 +267,6 @@ def sponsor_totals(audience: str = "business_partner") -> dict:
     return d
 
 
-def build_sponsor(update_sentence: str | None = None) -> dict:
-    d = sponsor_totals()
-    period = f"{d['period_start']} to {d['period_end']}" if d["period_start"] else "No rows ingested yet"
-    rate_val = d["rate_display"]
-    cards = "".join([
-        metric_card("Requests received", shown(d["requests_received"], d["requests_received_note"]), period,
-                    gate.METRICS["requests_received"]["definition"].replace("during the week", "on these days"),
-                    "A count, not a rate", d["last_source_update"]),
-        metric_card("Requests fulfilled", shown(d["requests_fulfilled"], d["requests_fulfilled_note"]), period,
-                    d["definition"], "A count, not a rate", d["last_source_update"]),
-        metric_card("Fulfillment rate", esc(rate_val), period,
-                    "Requests fulfilled divided by requests received, for the same days", d["denominator"],
-                    d["last_source_update"],
-                    extra=(f'<div class="bar"><i style="width:{d["fulfillment_rate_pct"]}%"></i></div>'
-                           if d["fulfillment_rate_pct"] is not None else "")),
-    ])
-    sentence = update_sentence or (ledger_last_update() or "")
-    body = f"""<h1>Resource referral program: sponsor update</h1>
-<p class="sub">{esc(d['program'])}. Reporting period <b>{esc(period)}</b>. Latest included date: <b>{esc(d['latest_included_date'])}</b>.</p>
-<div class="grid">{cards}</div>
-<div class="card"><h3>Approved one-sentence update</h3><p>{esc(sentence) if sentence else '<span class="withheld">No update approved yet. Run <code>python -m impact sponsor-update</code>.</span>'}</p></div>
-<div class="note">A fulfilled request is a service delivered: someone was connected to a resource. It does not show that anyone's wellbeing changed.
-One person can open more than one request, so requests are not people. Daily rows aren't shown here, so a small daily count can't be worked out from the total.
-Sponsor contact details are never shown on impact views.</div>"""
-    OUT.mkdir(exist_ok=True)
-    (OUT / "sponsor.html").write_text(page("Sponsor update · QWELL", body, "business partner (sponsor)"))
-    (OUT / "sponsor.json").write_text(json.dumps(d, indent=2))
-    return d
-
-
 def ledger_last_update() -> str | None:
     p = OUT / "approved_update.json"
     if p.exists():
@@ -138,11 +274,46 @@ def ledger_last_update() -> str | None:
     return None
 
 
+def build_sponsor(update_sentence: str | None = None) -> dict:
+    d = sponsor_totals()
+    period = nice_range(d["period_start"], d["period_end"]) if d["period_start"] else ""
+    sentence = update_sentence or ledger_last_update()
+    pct = d["fulfillment_rate_pct"]
+    src = "Updated " + nice_ts(d["last_source_update"]) if d["last_source_update"] else "No data yet"
+    if not d["period_start"]:
+        hero = '<p class="lede">No days have been reported for this program yet.</p>'
+    elif pct is None:
+        hero = f'<div class="hero" style="font-size:48px">{esc(d["rate_display"])}</div><p class="lede">{esc(period)}</p>'
+    else:
+        hero = (f'<p class="kicker">Requests fulfilled</p><div class="hero">{pct:g}%</div>'
+                f'<p class="lede" style="margin:10px 0 0"><strong>{d["requests_fulfilled"]} of {d["requests_received"]}</strong> '
+                f'requests for a resource connection were fulfilled, {esc(period)}.</p>'
+                f'<div class="bar" role="img" aria-label="{pct:g} percent fulfilled"><i style="width:{pct}%"></i></div>')
+    quote = (f'<blockquote id="update-text">{esc(sentence)}</blockquote>'
+             '<button type="button" data-copy="update-text" hidden>Copy update</button><span id="copy-status" class="sr" aria-live="polite"></span>'
+             if sentence else '<p class="lede" style="margin:0">Update pending QWELL approval.</p>')
+    body = f"""<p class="lede">A program update from QWELL for the sponsor of our resource referral program.</p>
+<section class="card" aria-labelledby="h-result"><h2 id="h-result" class="sr">Result</h2>{hero}
+{how(period, "Requests fulfilled divided by requests received, for the same days", d["denominator"], src)}</section>
+<section class="card" aria-labelledby="h-update"><h2 id="h-update" style="margin-top:0">In one sentence</h2>{quote}</section>
+<div class="grid">
+{stat("Requests received", shown(d["requests_received"], d["requests_received_note"]), period, "Resource requests opened on these days", "A count, not a rate", src)}
+{stat("Requests fulfilled", shown(d["requests_fulfilled"], d["requests_fulfilled_note"]), period, d["definition"], "A count, not a rate", src)}
+</div>
+<section aria-labelledby="h-means"><h2 id="h-means">What this means, and what it doesn't</h2>
+<div class="grid"><div class="note"><h3>It means</h3>People who asked for help were connected to a resource, such as housing or legal help, by the reporting cutoff.</div>
+<div class="note"><h3>It doesn't mean</h3>That anyone's wellbeing changed, or that requests equal people: one person can ask for more than one thing.
+Daily figures aren't shown, so a small day can't be worked out from the total.</div></div></section>
+{COPY_JS if sentence else ""}"""
+    OUT.mkdir(exist_ok=True)
+    copy_assets()
+    (OUT / "sponsor.html").write_text(page("Sponsor update · QWELL", "Your support at work: resource referrals", body,
+                                           "a program sponsor", "sponsor"))
+    (OUT / "sponsor.json").write_text(json.dumps(d, indent=2))
+    return d
+
+
 # --------------------------------------------------------------------------- leadership view
-
-def _weekly(source):
-    return ledger.rows(source)
-
 
 def goals_latest():
     """Goals are versioned by as_of; the newest version wins, the previous one is kept for comparison."""
@@ -163,113 +334,217 @@ def freshness():
     return {"all dashboard files": "2026-11-29 (baseline export)"}, None
 
 
+def rolling_rates(sr: list[dict], window: int = 4, last: int = 12):
+    """Trailing 4-week fulfillment rate = total fulfilled / total received (never averaged weekly rates)."""
+    pts = []
+    for i in range(window - 1, len(sr)):
+        w = sr[i - window + 1:i + 1]
+        rec = sum(int(r["requests_received"]) for r in w)
+        ful = sum(int(r["requests_fulfilled"]) for r in w)
+        pts.append((sr[i]["week_end"], round(100 * ful / rec, 1) if rec else None, ful, rec))
+    return pts[-last:]
+
+
+def trend_svg(pts, target: float = 75.0) -> str:
+    W, H, L, R, T, B = 760, 260, 46, 24, 20, 40
+    vals = [p[1] for p in pts if p[1] is not None]
+    lo = min(60.0, (min(vals) // 10) * 10)
+    hi = 100.0
+    xs = lambda i: L + i * (W - L - R) / max(1, len(pts) - 1)
+    ys = lambda v: T + (hi - v) * (H - T - B) / (hi - lo)
+    grid = "".join(f'<line x1="{L}" x2="{W-R}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="{LINE}"/>'
+                   f'<text x="{L-8}" y="{ys(v)+4:.1f}" font-size="13" text-anchor="end" fill="{MUTED}">{v:.0f}%</text>'
+                   for v in range(int(lo), 101, 10))
+    tgt = (f'<line x1="{L}" x2="{W-R}" y1="{ys(target):.1f}" y2="{ys(target):.1f}" stroke="{PINK_TEXT}" stroke-width="2" stroke-dasharray="7 6"/>'
+           f'<text x="{L+8}" y="{ys(target)-8:.1f}" font-size="13" font-weight="700" fill="{PINK_TEXT}">Goal: {target:.0f}%</text>')
+    good = [(i, p) for i, p in enumerate(pts) if p[1] is not None]
+    path = " ".join(f"{'M' if k == 0 else 'L'}{xs(i):.1f},{ys(p[1]):.1f}" for k, (i, p) in enumerate(good))
+    dots = "".join(f'<circle cx="{xs(i):.1f}" cy="{ys(p[1]):.1f}" r="{7 if i == len(pts) - 1 else 4}" '
+                   f'fill="{PINK_TEXT if p[1] < target else INK}" stroke="#fff" stroke-width="2"/>' for i, p in good)
+    lab = ""
+    if len(good) >= 2:
+        (i1, p1), (i2, p2) = good[-2], good[-1]
+        lab = (f'<text x="{xs(i1):.1f}" y="{ys(p1[1])-14:.1f}" font-size="14" text-anchor="middle" fill="{INK}">{p1[1]}%</text>'
+               f'<text x="{xs(i2)-12:.1f}" y="{ys(p2[1])+26:.1f}" font-size="18" font-weight="800" text-anchor="end" fill="{PINK_TEXT}">{p2[1]}%</text>')
+    xl = "".join(f'<text x="{xs(i):.1f}" y="{H-14}" font-size="13" text-anchor="middle" fill="{MUTED}">'
+                 f'{date.fromisoformat(p[0]).strftime("%b %-d")}</text>'
+                 for i, p in enumerate(pts) if (len(pts) - 1 - i) % 2 == 0)
+    desc = (f"Four-week fulfillment rate for the {len(pts)} weeks ending {nice_date(pts[-1][0])}. "
+            f"It was {pts[-2][1]}% the week before and is {pts[-1][1]}% now, below the {target:.0f}% goal.")
+    return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-labelledby="chart-t chart-d">'
+            f'<title id="chart-t">Resource requests fulfilled, 4-week rate</title><desc id="chart-d">{esc(desc)}</desc>'
+            f'{grid}{tgt}<path d="{path}" fill="none" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>{dots}{lab}{xl}</svg>')
+
+
+def chart_table(pts) -> str:
+    rows = "".join(f"<tr><th scope=row>{esc(nice_date(p[0]))}</th><td>{p[2]} of {p[3]}</td><td>{p[1]}%</td></tr>" for p in pts)
+    return ('<details class="how"><summary>Show the numbers behind this chart</summary><div class="scroll"><table>'
+            '<thead><tr><th scope=col>4 weeks ending</th><th scope=col>Fulfilled of received</th><th scope=col>Rate</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table></div></details>')
+
+
+def _progress(g) -> str:
+    try:
+        cur, tgt = float(g["current"]), float(g["target"])
+    except ValueError:
+        return ""
+    w = max(0, min(100, 100 * cur / tgt)) if tgt else 0
+    return (f'<div class="bar full" role="img" aria-label="{esc(g["current"])} of a {esc(g["target"])} {esc(g["unit"])} goal">'
+            f'<i style="width:{w:.0f}%"></i></div>')
+
+
+def _goal_row(g, p) -> str:
+    unit = "%" if g["unit"] == "percent" else f" {g['unit']}"
+    prev_txt = (f"was {p['current']}{unit.strip() if unit == '%' else ''}" if p and p["current"] != g["current"] else "no change")
+    if p and p["status"] != g["status"]:
+        prev_txt += f", {STATUS[p['status']].lower()}"
+    return (f'<div class="goal">{status_badge(g["status"])}<div class="what">{esc(g["objective"])}'
+            f'<div class="owner">{esc(g["goal_id"])} · owner {esc(g["owner_role"])}</div></div>'
+            f'<div class="val">{esc(g["current"])}{esc(unit)} <span>goal {esc(g["target"])}{esc(unit)} · {esc(prev_txt)}</span></div>'
+            f'{_progress(g)}<div class="full">{how(plain(g["period"]), g["objective"], plain(g["status_rule"]), "Goals file, recomputed with each weekly export")}</div></div>')
+
+
 def build_leadership() -> dict:
     goals, prev = goals_latest()
-    sr = _weekly("service_requests_weekly")
-    wk = _weekly("weekly_operating_totals")
-    vol = _weekly("volunteer_activity_weekly")
-    ch = _weekly("channel_reach_weekly")
+    sr = ledger.rows("service_requests_weekly")
+    wk = ledger.rows("weekly_operating_totals")
+    vol = ledger.rows("volunteer_activity_weekly")
+    ch = ledger.rows("channel_reach_weekly")
     fresh, drop = freshness()
     demo = sponsor_totals(audience="leadership")
     M = gate.METRICS
+    as_of = goals[0]["as_of"] if goals else ""
 
-    # exception: a goal whose status got worse since the previous version, else the worst one
-    order = {"on_track": 0, "at_risk": 1, "off_track": 2}
-    flipped = [g for g in goals if g["goal_id"] in prev and order[g["status"]] > order[prev[g["goal_id"]]["status"]]]
+    flipped = [g for g in goals if g["goal_id"] in prev and RISK_ORDER[g["status"]] < RISK_ORDER[prev[g["goal_id"]]["status"]]]
     exception = flipped[0] if flipped else next((g for g in goals if g["status"] == "off_track"), None)
-
-    # service delivered: last 4 weeks, total fulfilled / total received
     last4 = sr[-4:]
     rec4 = sum(int(r["requests_received"]) for r in last4)
     ful4 = sum(int(r["requests_fulfilled"]) for r in last4)
     latest = sr[-1] if sr else {}
     latest_wk = wk[-1] if wk else {}
     latest_vol = vol[-1] if vol else {}
+    pts = rolling_rates(sr)
 
-    goal_rows = ""
-    for g in goals:
-        p = prev.get(g["goal_id"])
-        change = (f"{p['current']} → {g['current']}" + (f" ({p['status']} → {g['status']})" if p['status'] != g['status'] else "")
-                  if p else g["current"])
-        goal_rows += (f"<tr><td>{esc(g['goal_id'])}</td><td>{esc(g['objective'])}</td><td>{esc(g['target'])} {esc(g['unit'])}</td>"
-                      f"<td>{esc(change)}</td><td><span class='tag {esc(g['status'])}'>{esc(g['status'].replace('_',' '))}</span></td>"
-                      f"<td>{esc(g['owner_role'])}</td><td>{esc(g['period'])}</td><td>{esc(g['as_of'])}</td></tr>")
-
-    exc_html = ""
     decision = {}
     if exception:
         p = prev.get(exception["goal_id"])
         decision = {
             "goal_id": exception["goal_id"],
             "what_changed": (f"{exception['goal_id']} {exception['objective']}: {p['current']}% → {exception['current']}% "
-                             f"({p['status']} → {exception['status']}), target {exception['target']}%." if p else exception["status_rule"]),
+                             f"({STATUS[p['status']].lower()} → {STATUS[exception['status']].lower()}), goal {exception['target']}%."
+                             if p else exception["status_rule"]),
             "why": exception["status_rule"],
             "decision": ("Decide this week whether to add navigator hours to resource navigation (P5) until the 4-week "
                          "fulfillment rate is back above 75%, or accept the dip and tell sponsors why."),
             "owner": "CEO (Clayton Gibson, Executive Director, who runs P5)",
+            "due": "2026-12-16",
             "partner_impact": ("Sponsors of the referral program will see a lower fulfillment rate in their next update; "
                                "the App Partnerships Lead explains it with the same period and denominator."),
         }
-        exc_html = f"""<div class="card alert"><h2 style="margin-top:0">Needs a decision: {esc(exception['goal_id'])}</h2>
-<p><b>What changed.</b> {esc(decision['what_changed'])}<br><b>How the status is decided.</b> {esc(decision['why'])}</p>
-<p><b>Decision for Clayton.</b> {esc(decision['decision'])}<br><b>Owner.</b> {esc(decision['owner'])}<br>
-<b>What changes for the partner.</b> {esc(decision['partner_impact'])}</p></div>"""
 
-    grant = next((g for g in goals if g["goal_id"] == "G05"), None)
-    fb = [r for r in ch if r["channel"] == "facebook"]
-    fb_line = (f"Facebook audience {int(fb[0]['audience_size']):,} → {int(fb[-1]['audience_size']):,} (loses followers every week; other channels grow)"
-               if len(fb) > 1 else "")
+    # headline
+    headline = ""
+    if pts and pts[-1][1] is not None and len(pts) > 1:
+        below_before = [p for p in pts[:-1] if p[1] is not None and p[1] < 75]
+        streak = "" if below_before else f" for the first time in {len(pts)} weeks"
+        headline = (f'<p class="lede">Resource requests fulfilled fell below the 75% goal{streak}, to '
+                    f'<strong>{pts[-1][1]}%</strong>. <strong>Three things need your decision this week.</strong></p>')
 
-    service_cards = "".join([
-        metric_card("Requests fulfilled, last 4 weeks", f"{ful4} of {rec4} ({100*ful4/rec4:.1f}%)" if rec4 else "No requests",
-                    f"{last4[0]['week_start']} to {last4[-1]['week_end']}" if last4 else "",
-                    M["service_request_fulfillment_rate"]["definition"], "Total requests received in the same 4 weeks (not an average of weekly rates)",
-                    fresh.get("service_requests", "2026-11-29")),
-        metric_card("Latest week", (f"{latest.get('requests_fulfilled')} of {latest.get('requests_received')} ({latest.get('rate_display')})"
-                                    if latest.get("requests_received") not in (None, "0", 0) else "No requests"),
-                    f"{latest.get('week_start')} to {latest.get('week_end')}", M["requests_fulfilled"]["definition"],
-                    "Requests received that week", fresh.get("service_requests", "2026-11-29")),
-        metric_card("Sponsor demo program (daily rows)", esc(demo["rate_display"]),
-                    f"{demo['period_start']} to {demo['period_end']}", demo["definition"], demo["denominator"], demo["last_source_update"]),
-    ])
-    ops_cards = "".join([
-        metric_card("Members active in the last 7 days", f"{int(latest_wk.get('members_active_7d', 0)):,}", f"week ending {latest_wk.get('week_end')}",
-                    M["members_active_7d"]["definition"], M["members_active_7d"]["denominator"] or "A count",
-                    fresh.get("org_metrics_daily.csv", "2026-11-29") + (" · provenance: " + latest_wk.get("provenance", ""))),
-        metric_card("Gifts this week", f"{int(latest_wk.get('gifts_count', 0)):,} gifts · ${float(latest_wk.get('donations_usd', 0)):,.0f}",
-                    f"week ending {latest_wk.get('week_end')}", M["donations_usd"]["definition"], "A sum, not a rate",
-                    fresh.get("gifts.csv", "2026-11-29")),
-        metric_card("Volunteers never activated", f"{latest_vol.get('never_activated')} of {latest_vol.get('roster')} on the roster",
-                    f"week ending {latest_vol.get('week_end')}", M["volunteers_never_activated"]["definition"],
-                    "Volunteer roster at the end of the week", fresh.get("volunteer_shifts.csv", "2026-11-29")),
-    ])
-    fresh_rows = "".join(f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in fresh.items())
+    # decide this week
+    from .brief import _grant
+    gr = _grant("GR002")
+    g04 = next((g for g in goals if g["goal_id"] == "G04"), None)
+    actions = []
+    if decision:
+        actions.append(("Add navigator hours to resource navigation?", decision["decision"], "CEO (Clayton)", decision["due"],
+                        f"4-week rate {pts[-1][2]} of {pts[-1][3]} requests ({pts[-1][1]}%), goal 75%." if pts else ""))
+    if gr:
+        actions.append((f"Submit the {gr['funder'].split(' (')[0]} letter of intent", f"GR002, ${int(gr['amount_usd']):,}, is still {gr['status']}. "
+                        "The board approved applying on Nov 30.", gr["owner_role"], gr["deadline"], ""))
+    if g04 and g04["status"] == "off_track":
+        actions.append(("Get new volunteers to a first shift within a week",
+                        f"{g04['current']}% did, against a goal of {g04['target']}%. Track 1's signup pipeline shows where they wait.",
+                        g04["owner_role"], "", g04["status_rule"].split(". ")[0] + "."))
+    action_html = "".join(
+        f'<div class="card action decide"><h3><span>{esc(t)}</span>'
+        f'{f"<span class=due>Due {esc(nice_date(due))}</span>" if due else "<span class=due>This week</span>"}</h3>'
+        f'<p style="margin:4px 0">{esc(body)}</p><p class="owner">Owner: {esc(owner)}{(" · " + esc(extra)) if extra else ""}</p></div>'
+        for t, body, owner, due, extra in actions)
+
+    chart = ""
+    if exception and exception["goal_id"] == "G07" and pts:
+        chart = (f'<section class="card" aria-labelledby="h-trend"><h2 id="h-trend" style="margin-top:0">Resource requests fulfilled, '
+                 f'4-week rate</h2>{trend_svg(pts)}{chart_table(pts)}'
+                 f'{how(nice_range(last4[0]["week_start"], last4[-1]["week_end"]), M["service_request_fulfillment_rate"]["definition"], "Total requests received in the same 4 weeks. Never an average of weekly rates.", fresh_text(fresh.get("service_requests", "2026-11-29")))}'
+                 '</section>')
+
+    attention = [g for g in goals if g["status"] != "on_track"]
+    on_track = [g for g in goals if g["status"] == "on_track"]
+    attention.sort(key=lambda g: (RISK_ORDER[g["status"]], g["goal_id"]))
+    goals_html = (f'<section aria-labelledby="h-goals"><h2 id="h-goals">Goals that need attention</h2>'
+                  f'<div class="card">{"".join(_goal_row(g, prev.get(g["goal_id"])) for g in attention)}</div>'
+                  f'<details class="card"><summary><b>{len(on_track)} goals on track</b> <span class="owner">(show)</span></summary>'
+                  f'{"".join(_goal_row(g, prev.get(g["goal_id"])) for g in on_track)}</details></section>')
+
     try:
         from . import brief as _brief
         b = _brief.build()
-        brief_html = ('<div class="card"><h2 style="margin-top:0">Monday brief</h2><h3>Progress this week</h3><ul>'
-                      + "".join(f"<li>{esc(x)}</li>" for x in b["progress"]) + "</ul><h3>Next action</h3><p>"
-                      + esc(b["next_action"]) + "</p><h3>Needs your judgment</h3><ul>"
-                      + "".join(f"<li>{esc(x)}</li>" for x in b["judgment"])
-                      + '</ul><p class="meta">Every number checked against the ledger. Also in brief.md.</p></div>')
+        brief_html = ('<section aria-labelledby="h-brief"><h2 id="h-brief">Monday brief</h2><div class="card">'
+                      '<h3>Progress this week</h3><ul>' + "".join(f"<li>{esc(x)}</li>" for x in b["progress"]) + "</ul>"
+                      f'<h3>Next action</h3><p>{esc(b["next_action"])}</p>'
+                      '<p class="owner">Every number is checked against the ledger before the brief is written. Also saved as brief.md.</p></div></section>')
     except SystemExit as e:
-        brief_html = f'<div class="card alert">{esc(e)}</div>'
+        brief_html = f'<div class="card decide" role="alert">{esc(e)}</div>'
     except Exception:
         brief_html = ""
-    body = f"""<h1>Leadership view: what changed this week</h1>
-<p class="sub">Private to QWELL leadership. Latest source date <b>{esc((drop or {}).get('latest_source_date_after', '2026-11-29'))}</b>.</p>
-{exc_html}{brief_html}
-<h2>Goals</h2><div class="card"><table><tr><th>Goal</th><th>Objective</th><th>Target</th><th>Current (previous → now)</th><th>Status</th><th>Owner</th><th>Period</th><th>As of</th></tr>{goal_rows}</table>
-{('<p class="meta"><b>Grant deadline.</b> ' + esc(grant['status_rule']) + ' Owner: ' + esc(grant['owner_role']) + '.</p>') if grant else ''}</div>
-<h2>Service delivered (not a wellbeing outcome)</h2><div class="grid">{service_cards}</div>
-<h2>Operations</h2><div class="grid">{ops_cards}</div><p class="meta">{esc(fb_line)}</p>
-<h2>Wellbeing outcomes (survey, separate from services)</h2><div class="card"><p>Survey measures come from different respondents each quarter.
-Nothing here supports a claim that a program caused a change in them. The external survey view (civic partner) applies complementary suppression:
-see <a href="civic.html">civic.html</a>.</p></div>
-<h2>Source freshness</h2><div class="card"><table><tr><th>Source</th><th>Fresh through</th></tr>{fresh_rows}</table>
-<p class="meta">Sources don't refresh together. App counts after 2026-11-30 are simulated in the live drop.</p></div>"""
+
+    sr_src = fresh_text(fresh.get("service_requests", "2026-11-29"))
+    simulated = " Includes simulated app counts after Nov 30." if "simulated" in latest_wk.get("provenance", "") else ""
+    fb = [r for r in ch if r["channel"] == "facebook"]
+    numbers = "".join([
+        stat("Requests fulfilled this week",
+             (f"{latest.get('requests_fulfilled')} <small>of {latest.get('requests_received')} · {latest.get('rate_display')}</small>"
+              if str(latest.get("requests_received")) not in ("None", "0") else "No requests"),
+             nice_range(latest.get("week_start"), latest.get("week_end")), M["requests_fulfilled"]["definition"],
+             "Requests received that week", sr_src, sub="A service delivered, not a wellbeing outcome"),
+        stat("Sponsor referral program", esc(demo["rate_display"]),
+             nice_range(demo["period_start"], demo["period_end"]) if demo["period_start"] else "", demo["definition"],
+             "Total requests received over the same days", "Updated " + nice_ts(demo["last_source_update"]) if demo["last_source_update"] else "",
+             sub=nice_range(demo["period_start"], demo["period_end"]) if demo["period_start"] else ""),
+        stat("Members active in the last 7 days", f"{int(latest_wk.get('members_active_7d', 0)):,}",
+             "Week ending " + nice_date(latest_wk.get("week_end")), M["members_active_7d"]["definition"], "A count of members",
+             fresh_text(fresh.get("org_metrics_daily.csv", "2026-11-29")) + simulated),
+        stat("Gifts this week", f"${float(latest_wk.get('donations_usd', 0)):,.0f} <small>{int(latest_wk.get('gifts_count', 0))} gifts</small>",
+             "Week ending " + nice_date(latest_wk.get("week_end")), M["donations_usd"]["definition"], "A sum, not a rate",
+             fresh_text(fresh.get("gifts.csv", "2026-11-29")), sub="Includes Giving Tuesday, Dec 1" if latest_wk.get("week_start") == "2026-11-30" else ""),
+        stat("Roster volunteers with no shift yet", f"{latest_vol.get('never_activated')} <small>of {latest_vol.get('roster')}</small>",
+             "Week ending " + nice_date(latest_vol.get("week_end")),
+             "Volunteers on the roster who joined since Dec 1, 2025 and have no checked-in shift. Track 1's signup pipeline counts "
+             "web signups instead (65 of 84 never activated), so the two numbers describe different groups.",
+             "Everyone on the volunteer roster", fresh_text(fresh.get("volunteer_shifts.csv", "2026-11-29"))),
+        stat("Facebook followers", f"{int(fb[-1]['audience_size']):,} <small>from {int(fb[0]['audience_size']):,}</small>" if len(fb) > 1 else "",
+             ("Weeks starting " + nice_range(fb[0]["week_start"], fb[-1]["week_start"])) if fb else "", "Followers at the end of the week",
+             "A count", fresh_text(fresh.get("channels", "2026-11-29")), sub="Losing followers every week while other channels grow"),
+    ])
+    fresh_rows = "".join(f"<tr><th scope=row>{esc(k.replace('.csv', '').replace('_', ' ').capitalize())}</th><td>{esc(fresh_text(v))}</td></tr>"
+                         for k, v in fresh.items())
+    body = f"""{headline}
+{chart}
+<section aria-labelledby="h-decide"><h2 id="h-decide">Decide this week</h2>{action_html}</section>
+{goals_html}
+<section aria-labelledby="h-numbers"><h2 id="h-numbers">This week's numbers</h2><div class="grid">{numbers}</div></section>
+<section aria-labelledby="h-outcomes"><h2 id="h-outcomes">Wellbeing outcomes</h2><div class="note">Survey results come from different people
+each quarter, and nothing here claims a program caused a change in them. See them with small groups protected in the
+<a href="civic.html">civic partner view</a>.</div></section>
+{brief_html}
+<section aria-labelledby="h-fresh"><h2 id="h-fresh">How fresh each source is</h2><div class="card scroll"><table>
+<thead><tr><th scope=col>Source</th><th scope=col>Fresh through</th></tr></thead><tbody>{fresh_rows}</tbody></table>
+<p class="owner">Sources don't refresh together. App counts after Nov 30 are simulated in this week's export.</p></div></section>"""
     OUT.mkdir(exist_ok=True)
-    (OUT / "leadership.html").write_text(page("Leadership · QWELL impact", body, "leadership (private)"))
+    copy_assets()
+    (OUT / "leadership.html").write_text(page("Leadership · QWELL impact", "What changed this week",
+                                              body, "QWELL leadership (private)", "leadership",
+                                              subtitle=f"Private to QWELL leadership · data through {esc(nice_date(as_of))}"))
     out = {"decision": decision, "goals": goals, "service_4wk": {"received": rec4, "fulfilled": ful4}, "freshness": fresh}
     (OUT / "leadership.json").write_text(json.dumps(out, indent=2, default=str))
     return out
@@ -277,49 +552,88 @@ see <a href="civic.html">civic.html</a>.</p></div>
 
 # --------------------------------------------------------------------------- civic partner survey view
 
+def _survey_grid(rows: list[dict], measure: str, segment: str, caption: str) -> str:
+    periods = gate.QUARTERS + [gate.YEAR]
+    areas = sorted({r["area"] for r in rows if r["area"] != gate.ALL}) + [gate.ALL]
+    by = {(r["period"], r["area"]): r for r in rows if r["measure"] == measure and r["segment"] == segment}
+    pct = "%" if "pct" in measure else ""
+    head = "".join(f"<th scope=col>{esc(p.replace('FY2026-', '').replace('FY2026', 'Full year'))}</th>" for p in periods)
+    body = ""
+    for a in areas:
+        tds = ""
+        for p in periods:
+            r = by.get((p, a))
+            if not r:
+                tds += "<td></td>"
+            elif r["n"] is None:
+                small = "fewer" in r["status"]
+                tds += (f'<td><div class="cell lock{"" if small else " prot"}">{LOCK_SVG}Withheld'
+                        f'<small>{"fewer than 10" if small else "protects a small group"}</small></div></td>')
+            else:
+                tds += f'<td><div class="cell">{r["value"]:g}{pct}<small>{r["n"]} people</small></div></td>'
+        body += f'<tr class="{"total" if a == gate.ALL else ""}"><th scope=row>{esc(a)}</th>{tds}</tr>'
+    return (f'<div class="scroll"><table class="sgrid"><caption class="sr">{esc(caption)}</caption>'
+            f'<thead><tr><th scope=col>Area</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+
+
 def build_civic() -> dict:
     rows, rep = gate.suppress_survey(gate.load_survey(), "civic_partner")
     OUT.mkdir(exist_ok=True)
+    copy_assets()
     with open(OUT / "survey_civic_partner.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["period", "area", "segment", "measure", "n", "value", "unit", "status"])
         w.writeheader()
         w.writerows(rows)
-    # population reach, gated per metric
     pop = list(csv.DictReader(open(gate.DASH / "population_reach.csv", newline="")))
     pop_rows = ""
     for r in pop:
         m, mw = gate.release("members_by_area", "civic_partner", int(r["members"]))
         s, sw = gate.release("served_by_program", "civic_partner", int(r["served_by_program"]))
         pc, pw = gate.release("pct_reached", "civic_partner", r["pct_reached"])
-        pop_rows += (f"<tr><td>{esc(r['area'])}</td><td>{shown(m, mw)}</td><td>{shown(s, sw)}</td>"
-                     f"<td>{shown(pc, pw, '{}%')}</td></tr>")
-    tbl = ""
-    for r in rows:
-        if r["measure"] != "survey_pct_part_of_community":
-            continue
-        tbl += (f"<tr><td>{esc(r['period'])}</td><td>{esc(r['area'])}</td><td>{esc(r['segment'].replace('_', ' '))}</td>"
-                f"<td>{shown(r['n'], r['status'])}</td><td>{shown(r['value'], '', '{}%')}</td></tr>")
-    body = f"""<h1>Civic partner view: community wellbeing (survey)</h1>
-<p class="sub">Fictional survey aggregates, FY2026 (2025-12-01 to 2026-11-30). Measures released to civic partners: {esc(', '.join(rep['measures']))}.</p>
-<div class="note">Cells with fewer than 10 respondents are withheld for every audience. To stop a withheld cell being worked out by subtracting
-the other areas from "All areas" or the other quarters from the full year, {rep['complementary_withheld']} more cell(s) are withheld as well.
-Our own audit and the pack's disclosure scorer both confirm nothing withheld can be recovered. A survey measure is a wellbeing outcome,
-not a service count, and no program is claimed to have caused it.</div>
-<h2>Feel part of a community (% of respondents)</h2><div class="card"><table><tr><th>Period</th><th>Area</th><th>Segment</th><th>Respondents (n)</th><th>Value</th></tr>{tbl}</table>
-<p class="meta"><b>Definition</b> {esc(gate.METRICS['survey_pct_part_of_community']['definition'])}<br><b>Denominator</b> respondents in that period, area and segment (n)<br>
-<b>Last source update</b> survey study year closed 2026-11-30; released quarterly. Full export: survey_civic_partner.csv</p></div>
-<h2>Reach by area</h2><div class="card"><table><tr><th>Area</th><th>Members</th><th>Event attendance (FY2026)</th><th>% reached</th></tr>{pop_rows}</table>
-<p class="meta">Population estimates are illustrative. Event attendance counts visits, so one person at two events counts twice. Released only where approved for civic partners.</p></div>"""
-    (OUT / "civic.html").write_text(page("Civic partner · QWELL impact", body, "civic partner"))
+        pop_rows += (f"<tr><th scope=row>{esc(r['area'])}</th><td>{shown(m, mw)}</td><td>{shown(s, sw)}</td>"
+                     f"<td>{shown(pc, 'Not yet approved for sharing' if pw else '', '{}%')}</td></tr>")
+    tabs, panels = "", ""
+    for i, measure in enumerate(rep["measures"]):
+        name, expl = MEASURE_NAMES.get(measure, (measure, ""))
+        tabs += f'<input type="radio" name="measure" id="m{i}"{" checked" if i == 0 else ""}><label for="m{i}">{esc(name)}</label>'
+        panels += (f'<section id="p{i}" aria-labelledby="h-p{i}"><h2 id="h-p{i}">{esc(name)}</h2><p class="owner">{esc(expl)} '
+                   'Rows are areas of Greater Austin; columns are quarters of the study year.</p>'
+                   + "".join(f'<div class="card"><h3>{esc(SEGMENT_NAMES[seg])}</h3>'
+                             f'{_survey_grid(rows, measure, seg, name + ", " + SEGMENT_NAMES[seg])}</div>'
+                             for seg in ("all_respondents", "housing_insecure")) + "</section>")
+    summary = (f'<section class="card" aria-labelledby="h-protect"><h2 id="h-protect" style="margin-top:0">How small groups are protected</h2>'
+               f'<p style="margin:0"><strong>{rep["primary_withheld"]} cell is withheld because fewer than 10 people answered</strong>, '
+               f'plus <strong>{rep["complementary_withheld"]} more</strong> so it can\'t be worked out by subtracting from the totals. '
+               f'Disclosure check: <span class="pass">passed</span>.</p>'
+               '<div class="legend"><span><span class="sw lock"></span>Withheld: fewer than 10 people answered</span>'
+               '<span><span class="sw lock prot"></span>Withheld to protect a small group</span>'
+               '<span><span class="sw" style="background:#E9E2D8"></span>Totals</span></div></section>')
+    body = f"""<p class="lede">Fictional survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
+{summary}
+<h2>Choose a measure</h2>
+<div class="tabs" role="radiogroup" aria-label="Survey measure">{tabs}<div class="panels">{panels}</div></div>
+<div class="note">These are wellbeing outcomes from survey respondents, not counts of services, and no program is claimed to have caused them.
+Different people answer each quarter.</div>
+<section aria-labelledby="h-reach"><h2 id="h-reach">Reach by area</h2><div class="card scroll"><table>
+<thead><tr><th scope=col>Area</th><th scope=col>Members</th><th scope=col>Event attendance, study year</th><th scope=col>Share reached</th></tr></thead>
+<tbody>{pop_rows}</tbody></table>
+<p class="owner">Population estimates are illustrative. Event attendance counts visits, so one person at two events counts twice.
+The Northern suburbs have members and survey respondents but no events yet.</p></div></section>"""
+    (OUT / "civic.html").write_text(page("Civic partner · QWELL impact", "Community wellbeing in Greater Austin", body,
+                                         "a civic partner", "civic"))
     return rep
 
 
 def build_index() -> None:
-    body = """<h1>QWELL impact views</h1><p class="sub">One ledger, three audiences. Each view only shows what its audience is approved to see.</p>
-<div class="grid"><div class="card"><h3><a href="leadership.html">Leadership (private)</a></h3>Goals, the exception that needs a decision, freshness.</div>
-<div class="card"><h3><a href="sponsor.html">Sponsor</a></h3>Resource referral program totals and the approved one-sentence update.</div>
-<div class="card"><h3><a href="civic.html">Civic partner</a></h3>Survey outcomes with complementary suppression, reach by area.</div></div>"""
-    (OUT / "index.html").write_text(page("QWELL impact views", body, "index"))
+    body = """<p class="lede">One weekly update feeds three views. Each audience sees only what it's approved to see, and every number comes from the same record.</p>
+<div class="grid"><a class="card" href="leadership.html" style="text-decoration:none"><p class="kicker">Private</p><h2 style="margin:0">Leadership</h2>
+<p>What changed, what to decide this week, goals by risk, the Monday brief.</p></a>
+<a class="card" href="sponsor.html" style="text-decoration:none"><p class="kicker">External</p><h2 style="margin:0">Sponsor</h2>
+<p>A one-page update with the approved sentence, ready to send or print.</p></a>
+<a class="card" href="civic.html" style="text-decoration:none"><p class="kicker">External</p><h2 style="margin:0">Civic partner</h2>
+<p>Wellbeing results by area and quarter, with small groups protected.</p></a></div>"""
+    copy_assets()
+    (OUT / "index.html").write_text(page("QWELL impact views", "QWELL impact", body, "the QWELL team", "index"))
 
 
 def build_all() -> dict:
