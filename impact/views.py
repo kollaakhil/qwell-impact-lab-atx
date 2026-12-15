@@ -567,7 +567,7 @@ each quarter, and nothing here claims a program caused a change in them. See the
 
 # --------------------------------------------------------------------------- civic partner survey view
 
-SCALE = [("#cce3fd", "#191919"), ("#6aabf1", "#191919"), ("#338ced", "#191919"), ("#1757ac", "#FFFFFF"), ("#0e3d7e", "#FFFFFF")]  # one hue, light to dark
+SCALE = [("#f3e8fb", "#191919"), ("#dcbcf2", "#191919"), ("#b98ae0", "#191919"), ("#7f3bb3", "#FFFFFF"), ("#4f1f75", "#FFFFFF")]  # one purple hue (the civic view accent), light to dark
 MEASURE_DIRECTION = {  # what "darker" means, and whether higher is worse
     "survey_loneliness_mean": ("higher loneliness score", True),
     "survey_pct_lonely": ("more people feeling lonely", True),

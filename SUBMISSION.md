@@ -1,11 +1,25 @@
 # Submission: QWELL Impact Ledger
 
-Everything here uses the pack's fictional data. No API keys, real names or real contact details are in this file or the repo.
+Everything here uses the pack's fictional data. No API keys or real contact details are in this file or the repo. The only real names are the two team members below.
+
+## Privacy and security highlights
+
+Each line below is checked by `python -m impact audit` or a unit test, or can be seen in the code.
+
+- **Small groups are protected.** A survey cell with fewer than 10 respondents is withheld. Three more cells are withheld too, so the hidden one can't be worked out by subtracting from the totals. The pack's `tools/score_disclosure.py` passes on our civic export.
+- **Each audience gets only its own data.** `python -m impact export-views` writes one file per audience (leadership, sponsor, civic). The page for an audience loads only that file, so the browser never receives numbers that audience isn't cleared to see. Release labels decide what goes in each file, and nothing pending approval is published.
+- **Identifiers and free text stay local.** A fail-closed field allowlist keeps `member_ref`, free text and contact details out of model prompts and logs, and it refuses any field it doesn't know. Audit step 1 and `impact/tests/test_privacy.py` test this.
+- **The dashboards make no model calls.** Claude is used only by the `sponsor-update` command, which a person runs. It receives released aggregates only, every number in its draft is checked, and it falls back to a template when there is no API key.
+- **No third-party calls.** The pages load no CDN scripts, fonts, images or analytics. Everything is served from this repo by a Python standard-library server.
+- **People decide.** Actions are off unless the server starts with `IMPACT_ACTIONS=1`. A person types y to approve every outbound update. Sending only goes to the mock outbox, which never delivers, and the outbox honours do-not-contact lists and per-purpose preferences.
+- **A pause switch.** `python -m impact pause` stops every draft and outbox post. Nothing is queued to go out later.
+- **No secrets in the repo.** The API key is read from the environment, and `.env` is ignored by git.
+- **Data source and limits.** Every number comes from the event's synthetic data pack, and each page's footer says so. Before real QWELL data, the hosting needs QWELL's own access control. Section 9 lists the other approvals needed first.
 
 ## 1. Team and track
 
 - Team name: QWELL Impact Ledger
-- Team members: Akhil (kollaakhil), brewing021
+- Team members: Akhil Kolla (GitHub @kollaakhil) and Sri Krishna Jaliparthy
 - Track: Impact Dashboards
 - How far we got: the full minimum demo, plus every item of the full brief: the live drop ingested once (a repeat is refused), leadership and civic/sponsor views refreshed from that one change, period/definition/denominator/last update on every number, the G07 exception with a named decision and owner, the withheld survey cell protected (scorer PASS), services kept apart from wellbeing, and the approved number reusable as a program update.
 - The QWELL user named in the brief: the App Partnerships Lead (with the Executive Director, Clayton Gibson, as the reader of the leadership view)
@@ -101,4 +115,4 @@ Everything here uses the pack's fictional data. No API keys, real names or real 
 - Repo URL: https://github.com/kollaakhil/qwell-impact-lab-atx
 - MIT License in the repo's root: yes
 - Commit or tag to judge: the latest commit on `main`
-- Screenshots or a short video (optional): `python -m impact serve`, then http://127.0.0.1:8000
+- Screenshots or a short video: [`demo/qwell-impact-demo.mp4`](demo/qwell-impact-demo.mp4) (about 2 minutes, captioned, no audio). To see it live: `python -m impact serve`, then http://127.0.0.1:8000/app/

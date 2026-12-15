@@ -1,20 +1,27 @@
 @import "tailwindcss";
 
-/* Neutral surfaces, one accent from the QWELL mark, reserved status colours. Light and dark each chosen;
-   the toggle wins over the system setting both ways. Contrast pairs are tested in impact/tests/test_a11y.py. */
-:root{--bg:#f7f7f8;--card:#ffffff;--surface:#f0f0f2;--line:#e6e6ea;--ink:#191919;--muted:#5f5f66;--accent:#B01E57;
-  --accent-soft:#fbe7ef;--grid:#e6e6ea;--band:rgba(176,30,87,.07);--good:#0aac23;--warning:#fbb315;--critical:#dc3c3d;
-  --hatch-a:#e4e4e8;--hatch-b:#cfcfd6;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--bg:#111113;--card:#191919;--surface:#222226;--line:#2a2a2e;
-  --ink:#efefef;--muted:#a0a0a8;--accent:#FF7AA8;--accent-soft:#3a1f2a;--grid:#2a2a2e;--band:rgba(255,122,168,.10);--hatch-a:#2a2a2e;--hatch-b:#3a3a40;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#111113;--card:#191919;--surface:#222226;--line:#2a2a2e;--ink:#efefef;--muted:#a0a0a8;--accent:#FF7AA8;
-  --accent-soft:#3a1f2a;--grid:#2a2a2e;--band:rgba(255,122,168,.10);--hatch-a:#2a2a2e;--hatch-b:#3a3a40;color-scheme:dark}
+/* Frosted, Apple-style material skin (style only: no Apple marks or assets). Light is default; dark is selected.
+   --card is the solid colour used for text on ink pills; panels get translucent material from the rules at the end.
+   Text contrast is measured in the browser by `python -m impact audit`. */
+:root{--bg:#f5f5f7;--card:#ffffff;--surface:rgb(118 118 128/12%);--line:rgb(0 0 0/8%);--ink:#1d1d1f;--muted:#5e5e63;
+  --accent:#0066cc;--alarm:#d70015;--accent-soft:rgb(0 122 255/10%);--grid:rgb(0 0 0/7%);--band:rgb(52 199 89/10%);
+  --good:#34c759;--warning:#ff9500;--critical:#ff3b30;--hatch-a:#e8e8ed;--hatch-b:#d2d2d7;
+  --glass-rim:rgb(0 0 0/8%);--glass-edge-light:rgb(255 255 255/70%);--glass-edge-shade:rgb(0 0 0/4%);--glass-gloss:rgb(255 255 255/50%);
+  --glass-frame:rgb(255 255 255/55%);--glass-rail:rgb(255 255 255/72%);--glass-card:rgb(255 255 255/78%);--glass-card-light:rgb(255 255 255/40%);
+  --glass-raised:rgb(255 255 255/92%);--glass-inner:rgb(118 118 128/10%);--glass-teal:#007aff;--glass-shadow:0 0 0;color-scheme:light}
+:root[data-theme="dark"]{--bg:#000000;--card:#1c1c1e;--surface:rgb(118 118 128/24%);--line:rgb(255 255 255/12%);--ink:#f5f5f7;--muted:#98989d;
+  --accent:#409cff;--alarm:#ff6961;--accent-soft:rgb(10 132 255/18%);--grid:rgb(255 255 255/10%);--band:rgb(48 209 88/12%);
+  --good:#30d158;--warning:#ff9f0a;--critical:#ff453a;--hatch-a:#2c2c2e;--hatch-b:#48484a;
+  --glass-rim:rgb(255 255 255/12%);--glass-edge-light:rgb(255 255 255/10%);--glass-edge-shade:rgb(0 0 0/30%);--glass-gloss:rgb(255 255 255/6%);
+  --glass-frame:rgb(28 28 30/55%);--glass-rail:rgb(28 28 30/72%);--glass-card:rgb(28 28 30/78%);--glass-card-light:rgb(255 255 255/4%);
+  --glass-raised:rgb(58 58 60/90%);--glass-inner:rgb(118 118 128/20%);--glass-teal:#0a84ff;--glass-shadow:0 0 0;color-scheme:dark}
 
 @theme inline{
   --color-bg:var(--bg);--color-card:var(--card);--color-surface:var(--surface);--color-line:var(--line);--color-ink:var(--ink);
   --color-muted:var(--muted);--color-accent:var(--accent);--color-accent-soft:var(--accent-soft);
   --color-good:var(--good);--color-warning:var(--warning);--color-critical:var(--critical);
-  --font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --radius-2xl:22px;
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;
 }
 html{font-size:16px}
 body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -27,9 +34,42 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.noprint{display:none!important}body{background:#fff;color:#000}}
 
-/* Soft brand-tinted backdrop behind the content (decorative; all text sits on solid cards). */
+/* Each audience view has its own accent (Apple-style indigo, teal, purple); status colours never change.
+   --accent is text-safe on the panels; --accent-fill carries white text. Set by App via data-view on <html>. */
+:root[data-view="leadership"]{--accent:#5856d6;--accent-fill:#5856d6;--accent-soft:rgb(88 86 214/10%)}
+:root[data-view="sponsor"]{--accent:#007f9e;--accent-fill:#007f9e;--accent-soft:rgb(0 127 158/10%)}
+:root[data-view="civic"]{--accent:#8e3fc0;--accent-fill:#8e3fc0;--accent-soft:rgb(142 63 192/10%)}
+:root[data-theme="dark"][data-view="leadership"]{--accent:#8e8cff;--accent-fill:#5856d6;--accent-soft:rgb(94 92 230/20%)}
+:root[data-theme="dark"][data-view="sponsor"]{--accent:#22a8c2;--accent-fill:#007f9e;--accent-soft:rgb(34 168 194/16%)}
+:root[data-theme="dark"][data-view="civic"]{--accent:#bb6ef0;--accent-fill:#8e3fc0;--accent-soft:rgb(191 90 242/18%)}
+:focus-visible{outline-color:var(--accent)}
+
+/* Backdrop: near-white (or near-black) with a very soft cool colour wash. Decorative only. */
+body{font-weight:400;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(60rem 30rem at 85% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),
-             radial-gradient(50rem 26rem at -10% 10%,color-mix(in srgb,#2370cd 9%,transparent),transparent 70%)}
-.glass{background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px)}
-@media (prefers-reduced-transparency:reduce){.glass{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}body::before{display:none}}
+  background:radial-gradient(50rem 32rem at 12% -6%,color-mix(in srgb,var(--accent-fill) 14%,transparent),transparent 70%),
+    radial-gradient(46rem 30rem at 92% 12%,rgb(175 82 222/8%),transparent 70%),
+    radial-gradient(52rem 34rem at 70% 105%,rgb(52 199 89/7%),transparent 70%)}
+:root[data-theme="dark"] body::before{background:radial-gradient(50rem 32rem at 12% -6%,color-mix(in srgb,var(--accent-fill) 26%,transparent),transparent 70%),
+    radial-gradient(46rem 30rem at 92% 12%,rgb(191 90 242/12%),transparent 70%),
+    radial-gradient(52rem 34rem at 70% 105%,rgb(48 209 88/8%),transparent 70%)}
+.glass-rail{border:.5px solid var(--glass-rim);background:var(--glass-rail);
+  box-shadow:0 1px 1px rgb(var(--glass-shadow)/4%),0 8px 30px rgb(var(--glass-shadow)/8%);
+  backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
+.glass-stage{border:.5px solid var(--glass-rim);border-radius:28px;background:var(--glass-frame);
+  box-shadow:0 1px 2px rgb(var(--glass-shadow)/4%),0 24px 70px rgb(var(--glass-shadow)/8%);
+  backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
+.glass-inner{border:.5px solid var(--line);background:var(--glass-inner)}
+.glass-raised{background:var(--glass-raised);border:.5px solid var(--glass-rim)}
+.rounded-2xl.bg-card{border:.5px solid var(--glass-rim);background:var(--glass-card);
+  box-shadow:0 1px 1px rgb(var(--glass-shadow)/3%),0 10px 30px rgb(var(--glass-shadow)/6%);
+  backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
+.glass-hot.rounded-2xl.bg-card{background:linear-gradient(160deg,color-mix(in srgb,var(--accent-fill) 8%,#fff),color-mix(in srgb,var(--accent-fill) 15%,#fff));border-color:color-mix(in srgb,var(--accent-fill) 28%,transparent)}
+:root[data-theme="dark"] .glass-hot.rounded-2xl.bg-card{background:linear-gradient(160deg,color-mix(in srgb,var(--accent-fill) 34%,#0b0b0f),color-mix(in srgb,var(--accent-fill) 24%,#0b0b0f));border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+:root[data-theme="dark"] .rounded-2xl.bg-card{box-shadow:none}
+h1.glass-title{font-weight:700;letter-spacing:-.025em;line-height:1.05}
+@media (prefers-reduced-transparency:reduce){
+  .glass-rail,.glass-stage,.rounded-2xl.bg-card{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .glass-rail,.rounded-2xl.bg-card{background:var(--card)}
+  .glass-stage{background:var(--bg)}
+  body::before{display:none}}

@@ -20,7 +20,7 @@ export function Sponsor({ d, staff }: { d: any; staff: boolean }) {
           <p role="status" aria-live="polite" className="m-0 w-full text-[14px] font-semibold empty:hidden">{msg}</p>
           {!sentence && draft && <p className="m-0 w-full text-[14px]"><b>Draft:</b> {draft}</p>}
         </div>)}
-      <h1 className="mb-1 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold leading-tight tracking-tight">Your support at work: resource referrals</h1>
+      <h1 className="glass-title mb-2 mt-1 text-[clamp(30px,3.4vw,48px)]">Your support at work: resource referrals</h1>
       <p className="mb-5 text-lg text-muted">A program update from QWELL for the sponsor of our resource referral program.</p>
       {d.rate == null ? <Panel className="mb-4"><p className="m-0 text-2xl font-bold">{d.rate_display || 'No days reported yet'}</p></Panel> : <>
       <div className="mb-4 grid gap-4 sm:grid-cols-3">

@@ -65,7 +65,7 @@ export function ThemeToggle() {
   const cur = () => document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
   const [t, setT] = useState(cur)
   const flip = () => { const n = t === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('qwell-theme', n) } catch { /* private mode */ } setT(n) }
-  return <button type="button" onClick={flip} aria-pressed={t === 'dark'} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-[13px] font-bold hover:border-ink">
+  return <button type="button" onClick={flip} aria-pressed={t === 'dark'} className="glass-inner inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold hover:bg-[var(--glass-raised)]">
     {t === 'dark' ? <Sun size={14} aria-hidden /> : <Moon size={14} aria-hidden />}{t === 'dark' ? 'Light' : 'Dark'} mode</button>
 }
 

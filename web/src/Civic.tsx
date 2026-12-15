@@ -38,7 +38,7 @@ function Grid({ d, measure, seg }: { d: any; measure: any; seg: string }) {
             }
             const s = shade(r.value)
             return <td key={p}><div tabIndex={0} title={`${a}, ${p.replace('FY2026-', '')}: ${fmt(r.value)} from ${r.n.toLocaleString()} people`}
-              className={cx('rounded-lg px-1 py-2 text-center font-bold leading-tight transition-transform hover:scale-[1.04] tnum', a === d.all && 'ring-2 ring-ink ring-inset')} style={{ background: s.bg, color: textOn(s.bg) }}>
+              className={cx('rounded-lg px-1 py-2 text-center font-bold leading-tight transition-transform motion-safe:hover:scale-[1.04] tnum', a === d.all && 'ring-2 ring-ink ring-inset')} style={{ background: s.bg, color: textOn(s.bg) }}>
               {fmt(r.value)}<span className="block text-xs font-medium">{r.n.toLocaleString()} people</span></div></td>
           })}</tr>)}</tbody></table></div>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[14px] text-muted"><span>Lighter</span>
@@ -76,7 +76,7 @@ export function Civic({ d }: { d: any }) {
   const cite = `QWELL Community Foundation (2026). Community wellbeing in Greater Austin, study year Dec 1, 2025 – Nov 30, 2026. ${d.data_line} Small groups withheld.`
   return (
     <>
-      <h1 className="mb-1 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold leading-tight tracking-tight">Community wellbeing in Greater Austin</h1>
+      <h1 className="glass-title mb-2 mt-1 text-[clamp(30px,3.4vw,48px)]">Community wellbeing in Greater Austin</h1>
       <p className="mb-5 text-lg text-muted">Survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
       <div className="mb-4 grid gap-4 lg:grid-cols-12">
         <Panel id="h-protect" title="How small groups are protected" className="lg:col-span-8">

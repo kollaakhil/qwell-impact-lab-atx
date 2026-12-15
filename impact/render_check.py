@@ -47,4 +47,18 @@ def check(base: str = "http://127.0.0.1:8000") -> tuple[str, float | None]:
             n += 1
     if n == 0:
         return "no cells found in the rendered page", None
-    return f"{n} rendered cells checked in light and dark; lowest contrast {worst:.2f}:1", worst
+    msg = f"{n} rendered civic cells checked in light and dark; lowest {worst:.2f}:1"
+    # Every text element on each page (and one widget detail), composited over its translucent layers.
+    import json
+    for page in ("leadership", "leadership/w/connect-people-who-ask-for-help-with-a-resource", "sponsor", "civic"):
+        for theme in ("light", "dark"):
+            dom = subprocess.run([CHROME[0], "--headless=new", "--disable-gpu", "--virtual-time-budget=6000", "--dump-dom",
+                                  f"{base}/app/?theme={theme}&audit=contrast#/{page}"], capture_output=True, text=True, timeout=60).stdout
+            m = re.search(r'<pre id="contrast-audit" hidden="">([^<]*)</pre>', dom)
+            if not m:
+                return f"text check did not run on {page} ({theme})", 0.0
+            res = json.loads(m.group(1).replace("&quot;", '"').replace("&amp;", "&"))
+            if res["worst"] < worst:
+                worst = res["worst"]
+                msg += f"; lowest page text {res['worst']}:1 on {page} ({theme}): {res['where']!r}"
+    return msg + f"; overall lowest {worst:.2f}:1", worst

@@ -34,10 +34,10 @@ function Trend({ d }: { d: any }) {
                 <Tooltip content={<TrendTip />} cursor={{ stroke: 'var(--muted)', strokeDasharray: '3 3' }} />
                 <Area type="monotone" dataKey="rate" stroke="none" fill="url(#peak)" baseValue={d.axis_floor} isAnimationActive={false} tooltipType="none" activeDot={false} />
                 <Line type="monotone" dataKey="rate" stroke="var(--ink)" strokeWidth={2.5} isAnimationActive={false}
-                  dot={(p: any) => <circle key={p.index} cx={p.cx} cy={p.cy} r={p.index === pts.length - 1 ? 7 : 4} fill={p.payload.rate < 75 ? 'var(--accent)' : 'var(--ink)'} stroke="var(--card)" strokeWidth={2} />}
+                  dot={(p: any) => <circle key={p.index} cx={p.cx} cy={p.cy} r={p.index === pts.length - 1 ? 7 : 4} fill={p.payload.rate < 75 ? 'var(--alarm)' : 'var(--ink)'} stroke="var(--card)" strokeWidth={2} />}
                   activeDot={{ r: 8, stroke: 'var(--card)', strokeWidth: 2, fill: 'var(--ink)' }} />
                 <ReferenceDot x={prev.short} y={prev.rate} r={0} label={{ value: `${prev.rate}%`, position: 'top', fill: 'var(--ink)', fontSize: 14, fontWeight: 700 }} />
-                <ReferenceDot x={last.short} y={last.rate} r={0} label={{ value: `${last.rate}% · fell below goal`, position: 'left', offset: 14, fill: 'var(--accent)', fontSize: 15, fontWeight: 800 }} />
+                <ReferenceDot x={last.short} y={last.rate} r={0} label={{ value: `${last.rate}% · fell below goal`, position: 'left', offset: 14, fill: 'var(--alarm)', fontSize: 15, fontWeight: 800 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -52,6 +52,68 @@ function Trend({ d }: { d: any }) {
   )
 }
 
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+const unitText = (w: any, v: number) => w.unit === 'usd' ? `$${v.toLocaleString('en-US')}` : w.unit === 'percent' ? `${v}%` : `${v.toLocaleString('en-US')} ${w.unit}`
+const r1 = (x: number) => Math.round(x * 10) / 10
+
+/** Drill-down for one widget, in the dashboard-1 card style: final values, no avatars, a stacked bar of real figures. */
+export function WidgetDetail({ d, id }: { d: any; id: string }) {
+  const w = d.widgets.find((x: any) => slug(x.name) === id)
+  if (!w) return <p role="alert">That item isn't in this week's data. <a href="#/leadership">Back to overview</a></p>
+  const pct = w.unit === 'percent'
+  const t4 = d.trend[d.trend.length - 1]
+  let segs: { label: string; value: number; cls: string; text: string }[] = []
+  if (w.kind === 'goal' && pct && w.name.startsWith('Connect people')) {
+    segs = [{ label: 'Fulfilled', value: t4.fulfilled, cls: 'bg-[var(--accent-fill)]', text: `${t4.fulfilled} requests` },
+            { label: 'Not fulfilled yet', value: t4.received - t4.fulfilled, cls: 'bg-accent', text: `${t4.received - t4.fulfilled} requests` }]
+  } else if (w.kind === 'goal' && pct) {
+    segs = [{ label: 'Now', value: w.value, cls: 'bg-[var(--accent-fill)]', text: `${w.value}%` }]
+    if (w.value < w.target) segs.push({ label: 'Gap to goal', value: r1(w.target - w.value), cls: 'bg-accent', text: `${r1(w.target - w.value)} pts` })
+    segs.push({ label: 'Rest of 100%', value: r1(100 - Math.max(w.value, w.target)), cls: 'bg-[var(--line)]', text: '' })
+  } else if (w.kind === 'goal') {
+    segs = [{ label: 'Now', value: Math.min(w.value, w.target), cls: 'bg-[var(--accent-fill)]', text: unitText(w, w.value) }]
+    if (w.value < w.target) segs.push({ label: 'Still to go', value: w.target - w.value, cls: 'bg-accent', text: unitText(w, w.target - w.value) })
+    else segs.push({ label: 'Past the goal', value: w.value - w.target, cls: 'bg-[var(--accent-fill)] opacity-60', text: unitText(w, w.value - w.target) })
+  }
+  const total = segs.reduce((a, s) => a + s.value, 0) || 1
+  return (
+    <article className="mx-auto max-w-[760px]">
+      <a href="#/leadership" className="glass-inner mb-4 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold text-ink no-underline">← Back to overview</a>
+      <div className="rounded-2xl border bg-card p-6">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div><StatusBadge s={w.status} label={w.status_label} />
+            <h1 className="glass-title mb-0 mt-3 text-[clamp(26px,3vw,38px)]">{w.name}</h1></div>
+          {w.due && <span className="glass-inner rounded-full px-3 py-1.5 text-[13px] font-bold">Due {w.due}</span>}
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <section aria-labelledby="h-prog" className="glass-inner rounded-xl p-5 transition-transform motion-safe:hover:-translate-y-1">
+            <h2 id="h-prog" className="m-0 mb-4 text-[14px] font-bold text-muted">{w.kind === 'grant' ? 'Amount requested' : 'Where it stands'}</h2>
+            <p className="mb-4 mt-0"><span className="text-[40px] font-extrabold leading-none tracking-[-.04em]">{unitText(w, w.value)}</span>
+              {w.target != null && <span className="ml-1.5 text-muted">goal {unitText(w, w.target)}</span>}</p>
+            {segs.length > 0 && <>
+              <div className="mb-2 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-[var(--line)]" role="img"
+                aria-label={segs.filter(s => s.text).map(s => `${s.label}: ${s.text}`).join('; ')}>
+                {segs.map(s => <div key={s.label} className={cx('h-full', s.cls)} style={{ width: `${(100 * s.value) / total}%` }} />)}</div>
+              <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12.5px] text-muted">
+                {segs.filter(s => s.text).map(s => <li key={s.label} className="flex items-center gap-1.5"><span aria-hidden className={cx('h-2 w-2 rounded-full', s.cls)} />{s.label} <b className="text-ink">{s.text}</b></li>)}</ul></>}
+            {w.kind === 'grant' && <p className="m-0 text-[14px] font-semibold">{w.why}</p>}
+          </section>
+          <section aria-labelledby="h-own" className="rounded-xl border border-[#b7e4c4] bg-[#eaf8ee] p-5 text-[#0b3d1a] transition-transform motion-safe:hover:-translate-y-1">
+            <h2 id="h-own" className="m-0 mb-4 text-[14px] font-bold text-[#1e5631]">Who owns it</h2>
+            <p className="m-0 text-[24px] font-extrabold leading-tight">{w.owner}</p>
+            <p className="mb-0 mt-3 text-[13px] font-semibold text-[#1e5631]">From the {w.source.toLowerCase()} · data through {d.as_of}</p>
+          </section>
+        </div>
+        <div className="glass-inner mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
+          <p className="m-0 text-[14px] font-semibold"><span className="text-muted">Why it's {w.attention ? 'at the top' : 'listed here'}: </span>{w.why}</p>
+          <a href="#/leadership" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-card no-underline">Back to overview →</a>
+        </div>
+      </div>
+    </article>
+  )
+}
+
 function Widget({ w, big }: { w: any; big?: boolean }) {
   const pct = w.unit === 'percent'
   const val = w.unit === 'usd' ? `$${w.value.toLocaleString('en-US')}` : `${w.value.toLocaleString('en-US')}${pct ? '%' : ''}`
@@ -61,7 +123,7 @@ function Widget({ w, big }: { w: any; big?: boolean }) {
     <article className={cx('relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(16,16,20,.04),0_8px_24px_rgba(16,16,20,.05)] before:absolute before:inset-x-0 before:top-0 before:h-1', accent)}>
       <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge s={w.status} label={w.status_label} />
         {w.due && <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-bold text-accent"><CalendarClock size={14} aria-hidden />Due {w.due}</span>}</div>
-      <h3 className="mb-0 mt-2.5 text-[15px] font-bold leading-snug">{w.name}</h3>
+      <h3 className="mb-0 mt-2.5 text-[15px] font-bold leading-snug"><a href={`#/leadership/w/${slug(w.name)}`} className="text-ink no-underline after:absolute after:inset-0 hover:underline">{w.name}</a></h3>
       <p className={cx('mb-0 mt-2 font-extrabold leading-none tracking-tight tnum', big ? 'text-[34px]' : 'text-[26px]')}>{val}
         {w.target != null && <span className="ml-1.5 text-[14px] font-semibold tracking-normal text-muted">goal {w.target.toLocaleString('en-US')}{pct ? '%' : ` ${w.unit}`}</span>}</p>
       {w.target != null && <GoalBar value={w.value} target={w.target} max={max} warn={w.status !== 'on_track'} tick={`Goal ${w.target.toLocaleString('en-US')}${pct ? '%' : ''}`}
@@ -103,21 +165,45 @@ function Queue({ staff, onChange }: { staff: boolean; onChange: () => void }) {
 }
 
 export function Leadership({ d, staff, onChange }: { d: any; staff: boolean; onChange: () => void }) {
-  const h = d.headline
   return (
     <>
-      <h1 className="mb-1 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold leading-tight tracking-tight">What changed this week</h1>
-      <p className="mb-1 text-[14px] font-semibold text-muted">Private to QWELL leadership · data through {d.as_of}</p>
-      <p className="mb-5 mt-2 max-w-[75ch] text-lg text-muted">Resource requests fulfilled fell below the {h.goal}% goal{h.first_time_weeks ? ` for the first time in ${h.first_time_weeks} weeks` : ''}, to <strong className="text-ink">{h.value}%</strong>. <strong className="text-ink">{d.attention.length} items need attention now.</strong></p>
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {d.kpis.map((k: any) => (
-          <div key={k.label} className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(16,16,20,.04),0_8px_24px_rgba(16,16,20,.05)]">
-            <p className="m-0 text-xs font-bold uppercase tracking-[.07em] text-muted">{k.label}</p>
-            <p className="my-1.5 text-[32px] font-extrabold leading-none tracking-tight"><NumberTicker value={k.value} decimals={k.unit === '%' ? 1 : 0} prefix={k.unit === '$' ? '$' : ''} suffix={k.unit === '%' ? '%' : ''} /></p>
-            <div className="flex flex-wrap items-end justify-between gap-2"><Delta now={k.value} prev={k.prev} unit={k.delta_unit} goodWhen={k.good_when} /><Sparkline values={k.spark} label={k.label} /></div>
-            <p className="mb-0 mt-2 text-[13px] text-muted">{k.sub}</p>
-          </div>))}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="glass-title m-0 text-[clamp(30px,3.4vw,48px)]">What changed this week</h1>
+          <p className="mb-0 mt-2 text-[13px] text-muted">Private to QWELL leadership · data through {d.as_of}</p></div>
+        <div className="glass-inner inline-flex items-center rounded-full p-[3px] text-[11.5px] font-bold"><span className="rounded-full bg-ink px-3 py-2 text-card">Week ending {d.kpis[1].sub.replace('Week ending ', '')}</span></div>
       </div>
+      {(() => { const k0 = d.kpis[0], rest = d.kpis.slice(1); const off = d.attention.filter((w: any) => w.status === 'off_track').length; return (
+      <div className="mb-6 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="rounded-2xl border bg-card p-4">
+          <div className="flex items-center justify-between gap-2"><p className="m-0 text-[13px] font-extrabold">{k0.label.replace(', 4 weeks', '')}</p><span className="glass-inner rounded-full px-2 py-0.5 text-[11px] font-bold">4 weeks</span></div>
+          <p className="mb-2 mt-1 text-[clamp(40px,4.4vw,58px)] font-extrabold leading-none tracking-[-.03em]"><NumberTicker value={k0.value} decimals={1} suffix="%" /></p>
+          <Delta now={k0.value} prev={k0.prev} unit={k0.delta_unit} goodWhen={k0.good_when} />
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <a href="#h-trend" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-3 text-[12px] font-bold text-white no-underline">View trend ↗</a>
+            <a href="#h-now" className="glass-raised inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold text-ink no-underline">Needs attention →</a></div>
+          <div className="glass-inner mt-3 grid grid-cols-3 gap-1 rounded-2xl p-2.5 text-[11.5px]">
+            <div><span className="block text-muted">Fulfilled</span><b className="text-[15px]">{d.trend[d.trend.length - 1].fulfilled}</b></div>
+            <div><span className="block text-muted">Received</span><b className="text-[15px]">{d.trend[d.trend.length - 1].received}</b></div>
+            <div><span className="block text-muted">Goal</span><b className="text-[15px]">{d.headline.goal}%</b></div></div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="glass-hot flex flex-col rounded-2xl border bg-card p-4 text-ink">
+            <p className="m-0 text-[13px] font-extrabold"><a href="#h-now" className="text-ink no-underline hover:underline">Needs attention now</a></p>
+            <p className="mb-1 mt-1 text-[clamp(28px,2.4vw,35px)] font-extrabold leading-none tracking-[-.03em]">{d.attention.length}</p>
+            <ul className="m-0 mt-1 list-none space-y-1 p-0 text-[12.5px] font-semibold">{d.attention.map((w: any) =>
+              <li key={w.name}><a href={`#/leadership/w/${slug(w.name)}`} className="flex items-center gap-1.5 text-ink no-underline hover:underline">
+                <span aria-hidden className={cx('h-2 w-2 flex-none rounded-full', w.status === 'off_track' ? 'bg-critical' : 'bg-warning')} /><span className="truncate">{w.name}</span>
+                <span className="sr-only">({w.status_label})</span></a></li>)}</ul>
+            <p className="m-0 mt-auto pt-2 text-[12px] font-semibold">{off} off track · {d.attention.length - off} at risk or due soon</p></div>
+          {rest.map((k: any) => (
+            <div key={k.label} className="flex flex-col rounded-2xl border bg-card p-4">
+              <p className="m-0 text-[13px] font-extrabold">{k.label}</p>
+              <p className="mb-1.5 mt-1 text-[clamp(28px,2.4vw,35px)] font-extrabold leading-none tracking-[-.03em]"><NumberTicker value={k.value} decimals={0} prefix={k.unit === '$' ? '$' : ''} /></p>
+              <div className="flex flex-wrap items-end justify-between gap-2"><Delta now={k.value} prev={k.prev} unit={k.delta_unit} goodWhen={k.good_when} /><Sparkline values={k.spark} label={k.label} /></div>
+              <p className="mb-0 mt-auto pt-2 text-[12px] text-muted">{k.sub}</p>
+            </div>))}
+        </div>
+      </div>) })()}
       <section aria-labelledby="h-now" className="mb-6">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 id="h-now" className="m-0 text-xl font-bold tracking-tight">Needs attention now ({d.attention.length})</h2>
           <p className="m-0 text-[13px] text-muted">Sorted from the data: off track, at risk, grant deadlines within 21 days.</p></div>
