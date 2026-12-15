@@ -2,6 +2,10 @@
 
 Everything here uses the pack's fictional data. No API keys or real contact details are in this file or the repo. The only real names are the two team members below.
 
+## Why Dashboards, for day-one impact
+
+We chose Track 3 because QWELL could use it the Monday after the event. Today a sponsor update is rebuilt by hand; we estimate 30 to 45 minutes each (planning estimate, not measured). Here, one weekly export refreshes the leadership, sponsor and civic partner views at once. Whatever needs attention sorts itself to the top, such as requests fulfilled falling to 68.6% against a 75% goal, or the Capitol Arts Fund application due December 17. It needs no new accounts or paid services, and the dashboards themselves make no model calls. Every outside view is protected against small-group disclosure by design, so sharing gets safer as well as faster.
+
 ## Privacy and security highlights
 
 Each line below is checked by `python -m impact audit` or a unit test, or can be seen in the code.
@@ -18,7 +22,7 @@ Each line below is checked by `python -m impact audit` or a unit test, or can be
 
 ## 1. Team and track
 
-- Team name: QWELL Impact Ledger
+- Team name: QWELL Rangers (project: QWELL Impact Ledger)
 - Team members: Akhil Kolla (GitHub @kollaakhil) and Sri Krishna Jaliparthy
 - Track: Impact Dashboards
 - How far we got: the full minimum demo, plus every item of the full brief: the live drop ingested once (a repeat is refused), leadership and civic/sponsor views refreshed from that one change, period/definition/denominator/last update on every number, the G07 exception with a named decision and owner, the withheld survey cell protected (scorer PASS), services kept apart from wellbeing, and the approved number reusable as a program update.
