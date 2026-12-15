@@ -40,10 +40,10 @@ export const STATUS: Record<string, { label: string; icon: ReactNode; dot: strin
   off_track: { label: 'Off track', icon: <X size={12} strokeWidth={3.5} />, dot: 'bg-critical text-white' },
 }
 
-export function StatusBadge({ s }: { s: string }) {
+export function StatusBadge({ s, label }: { s: string; label?: string }) {
   const m = STATUS[s]
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface py-0.5 pl-1 pr-2.5 text-[13px] font-bold">
-    <span className={cx('grid h-[18px] w-[18px] place-items-center rounded-full', m.dot)} aria-hidden>{m.icon}</span>{m.label}</span>
+    <span className={cx('grid h-[18px] w-[18px] place-items-center rounded-full', m.dot)} aria-hidden>{m.icon}</span>{label ?? m.label}</span>
 }
 
 /** 0..max bar with a labelled goal tick. */

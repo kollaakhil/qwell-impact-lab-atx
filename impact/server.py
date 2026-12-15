@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import http.server
 import json
+import os
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,6 +20,7 @@ from pathlib import Path
 from . import ledger, sponsor_update, views
 
 APP = Path(__file__).resolve().parent / "app"
+ACTIONS = os.environ.get("IMPACT_ACTIONS") == "1"   # off by default: dashboards only
 OWNER_INBOX = {"Executive Director (Clayton)": "executive-director@qwell-staff.example",
                "Revenue lead": "revenue-lead@qwell-staff.example", "Marketing lead": "marketing-lead@qwell-staff.example",
                "Tech lead": "tech-lead@qwell-staff.example"}
@@ -95,11 +97,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split("?")[0]
         if p == "/api/status":
-            return self._json(200, {"paused": sponsor_update.paused(), "queue": sum(1 for i in _queue() if i["state"] == "waiting")})
+            return self._json(200, {"paused": sponsor_update.paused(), "actions": ACTIONS,
+                                   "queue": sum(1 for i in _queue() if i["state"] == "waiting") if ACTIONS else 0})
         if p == "/api/decisions":
             return self._json(200, {"decisions": {r["action_id"]: r["choice"] for r in ledger.rows("decisions")}})
         if p == "/api/queue":
             return self._json(200, {"items": _queue()})
+        if p.startswith("/api/") and p != "/api/status" and not ACTIONS:
+            return self._json(403, {"error": "Actions are off."})
         if p == "/api/sponsor/draft":
             if sponsor_update.paused():
                 return self._json(423, {"error": "Paused: no drafts while QWELL has paused agent actions."})
@@ -107,6 +112,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if not ACTIONS:
+            return self._json(403, {"error": "Actions are off. Start the server with IMPACT_ACTIONS=1 to turn them on."})
         if self.client_address[0] not in ("127.0.0.1", "::1"):
             return self._json(403, {"error": "Staff actions only from this computer."})
         if sponsor_update.paused():

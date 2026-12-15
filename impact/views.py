@@ -21,7 +21,7 @@ from . import gate, ledger
 
 OUT = Path(__file__).resolve().parent / "out"
 CT = ZoneInfo("America/Chicago")
-FICTIONAL = "Fictional data for the QWELL Impact Lab, not QWELL's real numbers"
+FICTIONAL = "Impact Lab sample data. Connect QWELL's weekly export to see real figures."
 
 STATUS = {"on_track": "On track", "at_risk": "At risk", "off_track": "Off track"}
 STATUS_ICON = {"on_track": "✓", "at_risk": "!", "off_track": "✕"}
@@ -33,7 +33,7 @@ MEASURE_NAMES = {
     "survey_pct_visited_affirming_business_30d": ("Visited an affirming business", "Share who visited one in the last 30 days."),
     "survey_pct_feel_valued": ("Feel valued", "Share who answered 4 or 5 out of 5."),
 }
-ROLE_NAMES = {"CEO": "Executive Director (Clayton)", "CRO": "Revenue lead", "CMO": "Marketing lead", "CTO": "Tech lead"}
+ROLE_NAMES = {"CEO": "Executive Director (Clayton)", "CRO": "Revenue lead", "CMO": "Marketing lead", "CTO": "Tech lead", "CFO": "Finance lead"}
 
 
 def role(code: str) -> str:

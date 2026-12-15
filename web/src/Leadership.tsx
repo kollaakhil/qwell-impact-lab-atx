@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CalendarClock, Inbox, Send, Trash2, UserRound } from 'lucide-react'
-import { Delta, Disclosure, GoalBar, NumberTicker, Panel, StatusBadge, cx } from './ui'
+import { Delta, Disclosure, GoalBar, NumberTicker, Panel, StatusBadge } from './ui'
 import { api, type QItem } from './api'
 
 function TrendTip({ active, payload }: any) {
@@ -50,32 +50,22 @@ function Trend({ d }: { d: any }) {
   )
 }
 
-function Decisions({ d, staff, onChange }: { d: any; staff: boolean; onChange: () => void }) {
-  const [done, setDone] = useState<Record<string, string>>({})
-  const [msg, setMsg] = useState('')
-  useEffect(() => { if (staff) api<{ decisions: Record<string, string> }>('/api/decisions').then(x => setDone(x.decisions)).catch(() => {}) }, [staff])
-  const choose = async (id: string, choice: string) => {
-    try { const r = await api<{ message: string }>('/api/decide', { action_id: id, choice }); setDone(x => ({ ...x, [id]: choice })); setMsg(r.message); onChange() }
-    catch (e: any) { setMsg(e.message) }
-  }
+function Attention({ d }: { d: any }) {
+  const fmt = (x: any) => x.unit === 'usd' ? `$${x.value.toLocaleString('en-US')}` : x.unit === 'percent' ? `${x.value}%` : `${x.value.toLocaleString('en-US')}`
+  const goal = (x: any) => x.target == null ? '' : x.unit === 'percent' ? `goal ${x.target}%` : `goal ${x.target.toLocaleString('en-US')} ${x.unit}`
   return (
-    <Panel id="h-decide" title={`Decide this week (${d.actions.length})`}>
-      <p className="sr-only" role="status" aria-live="polite">{msg}</p>
+    <Panel id="h-attention" title={`Needs attention (${d.attention.length})`}>
+      {d.attention.length === 0 ? <p className="m-0 text-muted">Every goal is on track and no grant application is due in the next 21 days.</p> :
       <ol className="m-0 list-none space-y-3 p-0">
-        {d.actions.map((a: any) => (
-          <li key={a.id} className="rounded-xl border border-line border-l-4 border-l-accent bg-card p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="m-0 text-[15px] font-bold leading-snug">{a.title}</h3>
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-bold text-accent"><CalendarClock size={14} aria-hidden />{a.due === 'This week' ? 'This week' : `Due ${a.due}`}</span></div>
-            <p className="mb-1 mt-1.5 text-[14px] leading-relaxed">{a.body}</p>
-            <p className="m-0 inline-flex items-center gap-1 text-[13px] text-muted"><UserRound size={13} aria-hidden />{a.owner}{a.evidence ? ` · ${a.evidence}` : ''}</p>
-            {staff ? (done[a.id]
-              ? <p className="mb-0 mt-2 text-[14px] font-bold">✓ Decided: {done[a.id]}</p>
-              : <div className="mt-3 flex flex-wrap gap-2">{a.choices.map((c: string, i: number) =>
-                  <button key={c} type="button" onClick={() => choose(a.id, c)} className={cx('rounded-full border px-3 py-1.5 text-[13px] font-bold', i === 0 ? 'border-ink bg-ink text-card' : 'border-line bg-card hover:border-ink')}>{c}</button>)}</div>)
-              : null}
+        {d.attention.map((a: any) => (
+          <li key={a.name} className="rounded-xl border border-line border-l-4 border-l-accent bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge s={a.status} label={a.status_label} />
+              {a.due && <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-bold text-accent"><CalendarClock size={14} aria-hidden />Due {a.due}</span>}</div>
+            <h3 className="mb-1 mt-2 text-[15px] font-bold leading-snug">{a.name}</h3>
+            <p className="m-0 text-[15px] tnum"><b>{fmt(a)}</b>{goal(a) ? <span className="text-muted"> · {goal(a)}</span> : null}</p>
+            <p className="mb-0 mt-1 inline-flex items-center gap-1 text-[13px] text-muted"><UserRound size={13} aria-hidden />{a.owner} · {a.source}</p>
           </li>))}
-      </ol>
-      {!staff && <p className="mb-0 mt-3 text-[13px] text-muted">To decide from here, open this page through <code>python -m impact serve</code>. Nothing is sent without a person's approval.</p>}
+      </ol>}
     </Panel>
   )
 }
@@ -143,7 +133,7 @@ export function Leadership({ d, staff, onChange }: { d: any; staff: boolean; onC
     <>
       <h1 className="mb-1 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold leading-tight tracking-tight">What changed this week</h1>
       <p className="mb-1 text-[14px] font-semibold text-muted">Private to QWELL leadership · data through {d.as_of}</p>
-      <p className="mb-5 mt-2 max-w-[75ch] text-lg text-muted">Resource requests fulfilled fell below the {h.goal}% goal{h.first_time_weeks ? ` for the first time in ${h.first_time_weeks} weeks` : ''}, to <strong className="text-ink">{h.value}%</strong>. <strong className="text-ink">{d.actions.length} things need your decision this week.</strong></p>
+      <p className="mb-5 mt-2 max-w-[75ch] text-lg text-muted">Resource requests fulfilled fell below the {h.goal}% goal{h.first_time_weeks ? ` for the first time in ${h.first_time_weeks} weeks` : ''}, to <strong className="text-ink">{h.value}%</strong>. <strong className="text-ink">{d.attention.length} items need attention.</strong></p>
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {d.kpis.map((k: any) => (
           <div key={k.label} className="rounded-2xl border border-line bg-card p-4">
@@ -156,12 +146,11 @@ export function Leadership({ d, staff, onChange }: { d: any; staff: boolean; onC
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <Queue staff={staff} onChange={onChange} />
         <div className="grid min-w-0 gap-4 lg:col-span-8"><Trend d={d} /><Goals d={d} /></div>
-        <div className="grid min-w-0 gap-4 lg:col-span-4"><Decisions d={d} staff={staff} onChange={onChange} />
+        <div className="grid min-w-0 gap-4 lg:col-span-4"><Attention d={d} />
         <Panel id="h-brief" title="Monday brief">
           {d.brief.blocked ? <p role="alert">{d.brief.blocked}</p> : <>
-            <h3 className="mb-1 text-[15px] font-bold">Progress this week</h3>
+            <h3 className="mb-1 text-[15px] font-bold">This week, from the ledger</h3>
             <ul className="mt-0 list-disc space-y-1 pl-5 text-[15px]">{d.brief.progress.map((x: string) => <li key={x}>{x}</li>)}</ul>
-            <h3 className="mb-1 text-[15px] font-bold">Next action</h3><p className="mt-0 text-[15px]">{d.brief.next_action}</p>
             <p className="mb-0 text-[13px] text-muted">Every number is checked against the ledger before the brief is written.</p></>}
           <h3 className="mb-1 mt-5 text-[15px] font-bold">How fresh each source is</h3>
           <table className="w-full text-[14px]"><tbody>{d.freshness.map((f: any) => <tr key={f.source} className="border-t border-line"><th scope="row" className="py-1.5 pr-3 text-left font-semibold">{f.source}</th><td className="py-1.5 text-muted">{f.through}</td></tr>)}</tbody></table>

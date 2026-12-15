@@ -72,3 +72,19 @@ python -m impact serve             # open http://127.0.0.1:8000/app/
 Served by `python -m impact serve`, leadership gets decision buttons and an action queue; nothing reaches the
 mock outbox until a person clicks Approve, a replay sends nothing twice, and `python -m impact pause` blocks every action.
 The sponsor's exported page never contains staff controls.
+
+### Using QWELL's real weekly export
+
+The numbers shown today are the Impact Lab's sample data (the event rules require synthetic data). To see real
+figures, export the same CSV files in the same shape (`service_requests_weekly.csv`, `weekly_operating_totals.csv`,
+`volunteer_activity_weekly.csv`, `channel_reach_weekly.csv`, `goals.csv`; columns are checked and a clear error names
+anything missing) into one folder and run:
+
+```bash
+rm -rf impact/state impact/out         # a fresh ledger with no sample rows (reset would reload the sample baseline)
+python -m impact update /path/to/export-folder
+python -m impact export-views          # rebuild the app's data through the release gate
+```
+
+Actions (decision buttons, action queue, sponsor approval in the app) are off by default. Start the server with
+`IMPACT_ACTIONS=1 python -m impact serve` to turn them on.

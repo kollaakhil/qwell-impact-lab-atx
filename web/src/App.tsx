@@ -17,14 +17,14 @@ export default function App() {
   const [r, setR] = useState<Route>(route())
   const [data, setData] = useState<Record<string, any>>({})
   const [err, setErr] = useState('')
-  const [staff, setStaff] = useState<{ paused: boolean; queue: number } | null>(null)
+  const [staff, setStaff] = useState<{ paused: boolean; queue: number; actions: boolean } | null>(null)
   useEffect(() => { const f = () => setR(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => {
     if (data[r]) return
     fetch(`../data/${r}.json`).then(x => { if (!x.ok) throw new Error(); return x.json() })
       .then(j => setData(d => ({ ...d, [r]: j }))).catch(() => setErr('The data for this view is not built yet. Run: python -m impact export-views'))
   }, [r, data])
-  const refreshStaff = () => api<{ paused: boolean; queue: number }>('/api/status').then(setStaff).catch(() => setStaff(null))
+  const refreshStaff = () => api<{ paused: boolean; queue: number; actions: boolean }>('/api/status').then(x => setStaff(x.actions ? x : null)).catch(() => setStaff(null))
   useEffect(() => { refreshStaff() }, [])
   useEffect(() => { document.title = `${ROUTES.find(x => x.id === r)!.label} · QWELL impact` }, [r])
   const d = data[r]
@@ -47,7 +47,7 @@ export default function App() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1360px] px-6 pb-16 pt-6">
-        <div className="mb-2 flex flex-wrap gap-2"><span className="rounded-full bg-ink px-3 py-0.5 text-[13px] font-semibold text-card">Fictional data for the QWELL Impact Lab, not QWELL's real numbers</span>
+        <div className="mb-2 flex flex-wrap gap-2"><span className="rounded-full bg-ink px-3 py-0.5 text-[13px] font-semibold text-card">{d?.fictional ?? 'Impact Lab sample data. Connect QWELL\'s weekly export to see real figures.'}</span>
           <span className="rounded-full bg-surface px-3 py-0.5 text-[13px] font-semibold text-muted">For {aud}</span></div>
         {err && !d && <p role="alert" className="rounded-xl bg-surface p-4">{err}</p>}
         {!err && !d && <p className="text-muted" role="status">Loading…</p>}

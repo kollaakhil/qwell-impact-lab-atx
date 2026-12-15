@@ -67,7 +67,7 @@ def build() -> dict:
                    "send sponsors the next update with the same period and denominator.")
 
     md = [f"# Monday brief for Clayton, data through {views.nice_date(as_of)}", "",
-          "_Fictional data for the QWELL Impact Lab. Built from the impact ledger; every number below is checked against it._", "",
+          "_Impact Lab sample data. Built from the impact ledger; every number below is checked against it._", "",
           "## Progress this week", *[f"- {p}" for p in progress], "",
           "## Next action", f"- {next_action}", "",
           "## Needs your judgment", *[f"- {j}" for j in judgment], ""]
