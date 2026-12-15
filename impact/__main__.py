@@ -152,7 +152,11 @@ def cmd_audit():
     t = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(ROOT / "impact" / "tests"), "-t", str(ROOT)],
                        capture_output=True, text=True, cwd=ROOT)
     print("   " + (t.stderr.strip().splitlines() or ["?"])[-1])
-    sys.exit(0 if r.returncode == 0 and t.returncode == 0 else 1)
+    from . import render_check
+    msg, worst = render_check.check()
+    ok_render = worst is None or worst >= 4.5
+    print(f"4) Rendered civic cell contrast: {msg}" + ("" if ok_render else "  FAIL (below 4.5:1)"))
+    sys.exit(0 if r.returncode == 0 and t.returncode == 0 and ok_render else 1)
 
 
 def cmd_brief():
