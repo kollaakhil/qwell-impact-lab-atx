@@ -67,7 +67,7 @@ def build() -> dict:
                    "send sponsors the next update with the same period and denominator.")
 
     md = [f"# Monday brief for Clayton, data through {views.nice_date(as_of)}", "",
-          "_Impact Lab sample data. Built from the impact ledger; every number below is checked against it._", "",
+          "_Built from the impact ledger; every number below is checked against it._", "",
           "## Progress this week", *[f"- {p}" for p in progress], "",
           "## Next action", f"- {next_action}", "",
           "## Needs your judgment", *[f"- {j}" for j in judgment], ""]
@@ -82,6 +82,7 @@ def build() -> dict:
     unchecked = _nums(text.replace("-", " ")) - _nums(src)
     if unchecked:
         raise SystemExit(f"Brief blocked: number(s) not found in the ledger: {', '.join(sorted(unchecked))}")
+    text += f"\n---\n{views.data_line(views.nice_date(as_of))}\n"
     views.OUT.mkdir(exist_ok=True)
     (views.OUT / "brief.md").write_text(text)
     ledger.log_event("brief_built", {"as_of": as_of, "judgment_items": len(judgment)})

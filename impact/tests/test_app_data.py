@@ -1,5 +1,6 @@
 """The React app reads only impact/out/data/*.json. Check those files keep the privacy model."""
 import json
+from pathlib import Path
 import re
 import unittest
 
@@ -75,3 +76,24 @@ class WidgetOrder(unittest.TestCase):
         self.assertEqual(w[:len(att)], att, "everything needing attention comes first")
         for x in att:
             self.assertTrue(x["status"] in band or (x["kind"] == "grant" and int(x["why"].split()[2]) <= 21))
+
+
+class DataLine(unittest.TestCase):
+    """One quiet data-source line, saying the figures are synthetic, on every page and export; no fiction chip in titles."""
+    LINE = "Data: QWELL Impact Lab data pack (synthetic)"
+
+    def test_everywhere(self):
+        export_views.export()
+        for name in ("leadership", "sponsor", "civic"):
+            d = json.loads((export_views.DATA / f"{name}.json").read_text())
+            self.assertTrue(d["data_line"].startswith(self.LINE), name)
+            html = (export_views.views.OUT / f"{name}.html").read_text()
+            self.assertIn(self.LINE, html, name)
+            self.assertNotIn("Impact Lab sample data", html)
+            self.assertNotIn("Fictional", html)
+        self.assertTrue((export_views.DATA / "civic_rows_download.csv").read_text().startswith("# " + self.LINE))
+        self.assertFalse((export_views.DATA / "civic_rows.csv").read_text().startswith("#"), "scorer copy stays plain")
+        app = (Path(__file__).resolve().parents[1] / "app").glob("assets/*.js")
+        js = "".join(p.read_text() for p in app)
+        self.assertIn("data-line", js)
+        self.assertNotIn("Impact Lab sample data", js)

@@ -21,7 +21,12 @@ from . import gate, ledger
 
 OUT = Path(__file__).resolve().parent / "out"
 CT = ZoneInfo("America/Chicago")
-FICTIONAL = "Impact Lab sample data. Connect QWELL's weekly export to see real figures."
+FICTIONAL = "Data: QWELL Impact Lab data pack (synthetic)"
+
+
+def data_line(through: str = "") -> str:
+    """The one quiet data-source line every page footer and export carries."""
+    return f"{FICTIONAL}, through {through}." if through else f"{FICTIONAL}."
 
 STATUS = {"on_track": "On track", "at_risk": "At risk", "off_track": "Off track"}
 STATUS_ICON = {"on_track": "✓", "at_risk": "!", "off_track": "✕"}
@@ -145,7 +150,7 @@ def shown(v, reason, fmt="{:,}"):
     return esc(fmt.format(v))
 
 
-def page(title: str, h1: str, body: str, audience: str, active: str, subtitle: str = "") -> str:
+def page(title: str, h1: str, body: str, audience: str, active: str, subtitle: str = "", through: str = "") -> str:
     links = [("index.html", "Overview"), ("leadership.html", "Leadership"), ("sponsor.html", "Sponsor"), ("civic.html", "Civic partner")]
     nav = "".join(f'<li><a href="{h}"{" aria-current=page" if h.startswith(active) else ""}>{t}</a></li>' for h, t in links)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -156,11 +161,11 @@ def page(title: str, h1: str, body: str, audience: str, active: str, subtitle: s
 <div class="tools">{status_pill()}<a class="pill qcount" href="leadership.html#h-queue" id="qcount" aria-live="polite">Action queue <b>0</b></a>
 <button type="button" class="iconbtn" id="theme" aria-pressed="false">Dark mode</button></div></div></header>
 <main id="content" class="wrap" tabindex="-1">
-<div class="chips"><span class="chip dark">{esc(FICTIONAL)}</span><span class="chip">For {esc(audience)}</span></div>
+<div class="chips"><span class="chip">For {esc(audience)}</span></div>
 <h1>{h1}</h1>{f'<p class="owner" style="margin:-4px 0 12px;font-weight:600">{subtitle}</p>' if subtitle else ""}
 {body}
 </main>
-<footer><div class="wrap">Built {esc(nice_ts(ledger.now_iso()))} from the QWELL impact ledger. Every view is built from the same append-only record, and each audience sees only what it's approved to see.</div></footer>{THEME_JS}
+<footer><div class="wrap"><p class="data-line" style="margin:0 0 4px;font-weight:600">{esc(data_line(through))}</p>Built {esc(nice_ts(ledger.now_iso()))} from the QWELL impact ledger. Every view is built from the same append-only record, and each audience sees only what it's approved to see.</div></footer>{THEME_JS}
 </body></html>"""
 
 
@@ -201,8 +206,8 @@ def sponsor_totals(audience: str = "business_partner") -> dict:
     rec = sum(r["requests_received"] for r in rows)
     ful = sum(r["requests_fulfilled"] for r in rows)
     d = {
-        "program": "Resource referral program (sponsor-supported, fictional demo rows)",
-        "audience": audience, "data_label": "fictional",
+        "program": "Resource referral program (sponsor-supported)",
+        "audience": audience, "data_label": "synthetic",
         "period_start": rows[0]["date"] if rows else None,
         "period_end": rows[-1]["date"] if rows else None,
         "latest_included_date": rows[-1]["date"] if rows else None,
@@ -298,7 +303,8 @@ Daily figures aren't shown, so a small day can't be worked out from the total.</
     OUT.mkdir(exist_ok=True)
     copy_assets()
     (OUT / "sponsor.html").write_text(page("Sponsor update · QWELL", "Your support at work: resource referrals", body,
-                                           "a program sponsor", "sponsor"))
+                                           "a program sponsor", "sponsor",
+                                           through=nice_date(d["period_end"]) if d.get("period_end") else ""))
     d["program_goal_pct"] = goal
     (OUT / "sponsor.json").write_text(json.dumps(d, indent=2))
     return d
@@ -552,7 +558,8 @@ each quarter, and nothing here claims a program caused a change in them. See the
     copy_assets()
     (OUT / "leadership.html").write_text(page("Leadership · QWELL impact", "What changed this week",
                                               body, "QWELL leadership (private)", "leadership",
-                                              subtitle=f"Private to QWELL leadership · data through {esc(nice_date(as_of))}"))
+                                              subtitle=f"Private to QWELL leadership · data through {esc(nice_date(as_of))}",
+                                              through=nice_date(as_of) if as_of else ""))
     out = {"decision": decision, "goals": goals, "service_4wk": {"received": rec4, "fulfilled": ful4}, "freshness": fresh}
     (OUT / "leadership.json").write_text(json.dumps(out, indent=2, default=str))
     return out
@@ -656,7 +663,7 @@ def build_civic() -> dict:
                '<div class="legend"><span><span class="sw lock"></span>Withheld: fewer than 10 people answered</span>'
                '<span><span class="sw lock prot"></span>Withheld to protect a small group</span>'
                '<span><span class="sw" style="box-shadow:inset 0 0 0 2px #24212B"></span>Greater Austin total (outlined)</span></div></section>')
-    body = f"""<p class="lede">Fictional survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
+    body = f"""<p class="lede">Survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
 {summary}
 <h2>Choose a measure</h2>
 <div class="tabs">{tabs}<div class="panels">{panels}</div></div>
@@ -668,7 +675,7 @@ Different people answer each quarter.</div>
 <p class="owner">Population estimates are illustrative. Event attendance counts visits, so one person at two events counts twice.
 The Northern suburbs have members and survey respondents but no events yet.</p></div></section>"""
     (OUT / "civic.html").write_text(page("Civic partner · QWELL impact", "Community wellbeing in Greater Austin", body,
-                                         "a civic partner", "civic"))
+                                         "a civic partner", "civic", through="Nov 30, 2026 (study year end)"))
     return rep
 
 

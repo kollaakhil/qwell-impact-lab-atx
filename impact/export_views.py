@@ -114,7 +114,7 @@ def leadership() -> dict:
     except SystemExit as e:
         b = {"blocked": str(e)}
     return {
-        "audience": "QWELL leadership (private)", "fictional": views.FICTIONAL,
+        "audience": "QWELL leadership (private)", "data_line": views.data_line(nice_date(goals[0]["as_of"]) if goals else ""),
         "as_of": nice_date(goals[0]["as_of"]) if goals else "", "built": nice_ts(ledger.now_iso()),
         "headline": {"value": pts[-1][1] if pts else None, "goal": 75,
                      "first_time_weeks": len(pts) if pts and not [p for p in pts[:-1] if p[1] is not None and p[1] < 75] else None},
@@ -131,7 +131,7 @@ def leadership() -> dict:
 def sponsor() -> dict:
     d = views.sponsor_totals("business_partner")
     return {
-        "audience": "a program sponsor", "fictional": views.FICTIONAL, "built": nice_ts(ledger.now_iso()),
+        "audience": "a program sponsor", "data_line": views.data_line(nice_date(d["period_end"]) if d["period_end"] else ""), "built": nice_ts(ledger.now_iso()),
         "period": nice_range(d["period_start"], d["period_end"]) if d["period_start"] else "",
         "rate": d["fulfillment_rate_pct"], "rate_display": d["rate_display"],
         "received": d["requests_received"], "fulfilled": d["requests_fulfilled"], "days": d["days_included"],
@@ -159,7 +159,7 @@ def civic() -> tuple[dict, list[dict]]:
         safe.append(x)
     measures = [{"key": m, "name": views.MEASURE_NAMES.get(m, (m, ""))[0], "explain": views.MEASURE_NAMES.get(m, ("", ""))[1],
                  "darker": views.MEASURE_DIRECTION.get(m, ("a higher value", False))[0]} for m in rep["measures"]]
-    return ({"audience": "a civic partner", "fictional": views.FICTIONAL, "built": nice_ts(ledger.now_iso()),
+    return ({"audience": "a civic partner", "data_line": views.data_line("Nov 30, 2026 (study year end)"), "built": nice_ts(ledger.now_iso()),
              "quarters": gate.QUARTERS, "year": gate.YEAR, "all": gate.ALL,
              "segments": views.SEGMENT_NAMES, "measures": measures, "rows": safe, "reach": reach,
              "primary_withheld": rep["primary_withheld"], "complementary_withheld": rep["complementary_withheld"],
@@ -173,6 +173,12 @@ def export() -> list[str]:
     for name, obj in (("leadership", leadership()), ("sponsor", sponsor()), ("civic", c)):
         (DATA / f"{name}.json").write_text(json.dumps(obj, indent=1, default=str))
     with open(DATA / "civic_rows.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["period", "area", "segment", "measure", "n", "value", "unit", "status"])
+        w.writeheader()
+        w.writerows(rows)
+    # Download copy for people: same rows, with the data-source line on top. civic_rows.csv stays plain for the scorer.
+    with open(DATA / "civic_rows_download.csv", "w", newline="") as f:
+        f.write("# " + views.data_line("Nov 30, 2026 (study year end)") + " Small groups withheld.\n")
         w = csv.DictWriter(f, fieldnames=["period", "area", "segment", "measure", "n", "value", "unit", "status"])
         w.writeheader()
         w.writerows(rows)

@@ -47,15 +47,14 @@ export default function App() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1360px] px-6 pb-16 pt-6">
-        <div className="mb-2 flex flex-wrap gap-2"><span className="rounded-full bg-ink px-3 py-0.5 text-[13px] font-semibold text-card">{d?.fictional ?? 'Impact Lab sample data. Connect QWELL\'s weekly export to see real figures.'}</span>
-          <span className="rounded-full bg-surface px-3 py-0.5 text-[13px] font-semibold text-muted">For {aud}</span></div>
+        <div className="mb-2 flex flex-wrap gap-2"><span className="rounded-full bg-surface px-3 py-0.5 text-[13px] font-semibold text-muted">For {aud}</span></div>
         {err && !d && <p role="alert" className="rounded-xl bg-surface p-4">{err}</p>}
         {!err && !d && <p className="text-muted" role="status">Loading…</p>}
         {d && r === 'leadership' && <Leadership d={d} staff={!!staff} onChange={refreshStaff} />}
         {d && r === 'sponsor' && <Sponsor d={d} staff={!!staff} />}
         {d && r === 'civic' && <Civic d={d} />}
       </main>
-      <footer className="border-t border-line py-5 text-sm text-muted"><div className="mx-auto max-w-[1360px] px-6">Built {d?.built} from the QWELL impact ledger. Every view comes from the same append-only record, and each audience sees only what it's approved to see.</div></footer>
+      <footer className="border-t border-line py-5 text-sm text-muted"><div className="mx-auto max-w-[1360px] px-6">{d?.data_line && <p data-testid="data-line" className="m-0 mb-1 font-semibold">{d.data_line}</p>}Built {d?.built} from the QWELL impact ledger. Every view comes from the same append-only record, and each audience sees only what it's approved to see.</div></footer>
     </>
   )
 }

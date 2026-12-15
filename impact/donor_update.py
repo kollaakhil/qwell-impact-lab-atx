@@ -70,9 +70,9 @@ def run(interactive: bool = True) -> None:
         print("Program update: not drafted; this person hasn't opted in to program updates.")
         return
     body = (f"Hi Alex,\n\nHere's a quick program update from QWELL: {sentence}\n\n"
-            "These figures are fictional, for the QWELL Impact Lab demo. You're getting this because you asked for program "
+            "You're getting this because you asked for program "
             "updates; we've paused fundraising appeals as you asked. To stop program updates too, reply STOP or unsubscribe "
-            "at any time.\n\nFrom QWELL")
+            "at any time.\n\nFrom QWELL\n\n" + views.data_line())
     print("\nDraft program update for Alex (purpose program_updates):\n  " + body.replace("\n", "\n  "))
     if not interactive or not sys.stdin.isatty():
         print("\nAwaiting your approval: run `python -m impact donor-update` at a terminal and type y. Nothing was sent.")

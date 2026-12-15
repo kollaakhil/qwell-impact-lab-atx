@@ -79,6 +79,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def end_headers(self):
+        # Pages and data change on every rebuild; never let a browser show a stale build in a demo.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def translate_path(self, path):
         if path.split("?")[0].startswith("/app/") or path.split("?")[0] == "/app":
             rel = path.split("?")[0][len("/app"):].lstrip("/") or "index.html"

@@ -73,11 +73,11 @@ function Summary({ d, measure }: { d: any; measure: any }) {
 
 export function Civic({ d }: { d: any }) {
   const [m, setM] = useState(0), [msg, setMsg] = useState('')
-  const cite = `QWELL Community Foundation (2026). Community wellbeing in Greater Austin, study year Dec 1, 2025 – Nov 30, 2026. Fictional demo data; small groups withheld.`
+  const cite = `QWELL Community Foundation (2026). Community wellbeing in Greater Austin, study year Dec 1, 2025 – Nov 30, 2026. ${d.data_line} Small groups withheld.`
   return (
     <>
       <h1 className="mb-1 mt-1 text-[clamp(28px,3.4vw,40px)] font-extrabold leading-tight tracking-tight">Community wellbeing in Greater Austin</h1>
-      <p className="mb-5 text-lg text-muted">Fictional survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
+      <p className="mb-5 text-lg text-muted">Survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
       <div className="mb-4 grid gap-4 lg:grid-cols-12">
         <Panel id="h-protect" title="How small groups are protected" className="lg:col-span-8">
           <p className="m-0"><strong>{d.primary_withheld} cell is withheld because fewer than 10 people answered</strong>, plus <strong>{d.complementary_withheld} more</strong> so it can't be worked out by subtracting from the totals. Disclosure check: <strong>✓ passed</strong>.</p>
@@ -88,7 +88,7 @@ export function Civic({ d }: { d: any }) {
         </Panel>
         <Panel id="h-use" title="Use this data" className="lg:col-span-4">
           <div className="flex flex-wrap gap-2">
-            <a href="../data/civic_rows.csv" download className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[13px] font-bold text-card no-underline"><Download size={14} aria-hidden />Download suppressed data (CSV)</a>
+            <a href="../data/civic_rows_download.csv" download className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[13px] font-bold text-card no-underline"><Download size={14} aria-hidden />Download suppressed data (CSV)</a>
             <button type="button" onClick={() => navigator.clipboard?.writeText(cite).then(() => setMsg('Citation copied'), () => setMsg('Select the citation and copy it'))} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[13px] font-bold"><Quote size={14} aria-hidden />Copy citation</button></div>
           <p className="mb-0 mt-2 text-[13px] text-muted">The download holds only what you see here; withheld cells stay blank.</p>
           <p role="status" aria-live="polite" className="m-0 text-[14px] font-semibold">{msg}</p>

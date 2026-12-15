@@ -117,9 +117,10 @@ def draft() -> dict:
 
 
 def post_outbox(sentence: str, v: dict) -> tuple[int, dict]:
-    body = (f"{sentence}\n\nThese figures are fictional, for the QWELL Impact Lab demo. Period: "
+    body = (f"{sentence}\n\nPeriod: "
             f"{views.nice_range(v['period_start'], v['period_end'])}; rate = requests fulfilled / requests received.\n\n"
-            "From QWELL. To stop receiving program updates, reply STOP or unsubscribe at any time.")
+            "From QWELL. To stop receiving program updates, reply STOP or unsubscribe at any time.\n\n"
+            + views.data_line(views.nice_date(v["period_end"])))
     req = urllib.request.Request(MOCK_API + "/outbox", method="POST", headers={"Content-Type": "application/json"},
                                  data=json.dumps({"to": FAKE_SPONSOR_INBOX, "channel": "email", "purpose": "program_updates",
                                                   "subject": f"Program update: resource referrals through {views.nice_date(v['period_end'])}",
@@ -164,8 +165,8 @@ def run(interactive: bool = True) -> dict:
     (views.OUT / "approved_update.json").write_text(json.dumps({"sentence": d["sentence"], "approved_at": ledger.now_iso(),
                                                                 "source": d["source"]}, indent=2))
     md = (f"**Program update: resource referrals ({views.nice_range(d['view']['period_start'], d['view']['period_end'])})**\n\n"
-          f"{d['sentence']}\n\n_Fictional figures for the QWELL Impact Lab. Rate = requests fulfilled / requests received "
-          f"over the same days. From QWELL; reply STOP to opt out of program updates._\n")
+          f"{d['sentence']}\n\n_Rate = requests fulfilled / requests received over the same days. From QWELL; reply STOP to "
+          f"opt out of program updates._\n\n---\n{views.data_line(views.nice_date(d['view']['period_end']))}\n")
     (views.OUT / "sponsor_update.md").write_text(md)
     views.build_sponsor(d["sentence"])
     status, resp = post_outbox(d["sentence"], d["view"])
