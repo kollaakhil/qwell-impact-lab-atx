@@ -24,15 +24,17 @@ def contrast(a, b):
 
 
 # (text, background, minimum) for every pairing used in CSS
-PAIRS = [
-    (views.INK, views.BG, 4.5), (views.INK, "#FFFFFF", 4.5), (views.MUTED, "#FFFFFF", 4.5), (views.MUTED, views.BG, 4.5),
-    (views.MUTED, views.SURFACE, 4.5), (views.INK, views.SURFACE, 4.5), ("#FFFFFF", views.INK, 4.5),
-    (views.PINK_TEXT, "#FFFFFF", 4.5), (views.PINK_TEXT, views.BG, 4.5),
-    ("#7E1238", "#FBE3EA", 4.5), ("#5C3D00", "#FFF1CC", 4.5), ("#17502D", "#E3F2E8", 4.5), ("#17502D", "#FFFFFF", 4.5),
-    (views.INK, "#E9E2D8", 4.5), (views.INK, "#DCD3C7", 4.5), (views.INK, "#E6CFD9", 4.5), (views.MUTED, "#E9E2D8", 4.5),
-    (views.INK, views.LINE, 3.0),  # chart line against gridline colour (non-text)
-    (views.MUTED, "#DCD3C7", 4.5), (views.MUTED, "#E6CFD9", 4.5),  # small text on withheld tiles
-] + [(fg, bg, 4.5) for bg, fg in views.SCALE]  # every shade of the civic colour scale
+LIGHT = {"ink": views.INK, "muted": views.MUTED, "bg": views.BG, "surface": views.SURFACE, "card": views.CARD, "accent": views.ACCENT}
+THEMES = {"light": LIGHT, "dark": views.DARK}
+PAIRS = []
+for _t in THEMES.values():
+    for _fg in ("ink", "muted", "accent"):
+        for _bg in ("bg", "surface", "card"):
+            PAIRS.append((_t[_fg], _t[_bg], 4.5))
+    PAIRS.append((_t["card"], _t["ink"], 4.5))  # inverted chips, active nav
+PAIRS += [("#191919", "#fbb315", 4.5), ("#191919", "#e4e4e8", 4.5), ("#191919", "#cfcfd6", 4.5),
+          ("#efefef", "#2a2a2e", 4.5), ("#efefef", "#3a3a40", 4.5), ("#ffffff", "#dc3c3d", 3.0)]
+PAIRS += [(fg, bg, 4.5) for bg, fg in views.SCALE]  # every shade of the civic colour scale
 
 
 class Contrast(unittest.TestCase):

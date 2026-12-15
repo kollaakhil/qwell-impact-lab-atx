@@ -43,90 +43,12 @@ def role(code: str) -> str:
 SEGMENT_NAMES = {"all_respondents": "All respondents", "housing_insecure": "Respondents with unstable housing"}
 
 # Colours (WCAG contrast checked in impact/tests/test_a11y.py)
-INK, MUTED, BG, SURFACE, LINE = "#24212B", "#55505C", "#FBF8F4", "#F3EEE7", "#DDD5CB"
-PINK, PINK_TEXT = "#E44B7E", "#B01E57"
+INK, MUTED, BG, SURFACE, LINE, CARD = "#191919", "#5f5f66", "#f7f7f8", "#f0f0f2", "#e6e6ea", "#ffffff"
+ACCENT = "#B01E57"
+DARK = {"ink": "#efefef", "muted": "#a0a0a8", "bg": "#111113", "surface": "#222226", "line": "#2a2a2e", "card": "#191919", "accent": "#FF7AA8"}
+PINK = PINK_TEXT = ACCENT
 
-CSS = f"""
-:root{{--ink:{INK};--muted:{MUTED};--bg:{BG};--surface:{SURFACE};--line:{LINE};--pink:{PINK};--pinkt:{PINK_TEXT};--card:#FFFFFF}}
-*{{box-sizing:border-box}}html{{-webkit-text-size-adjust:100%}}
-body{{margin:0;font:16px/1.55 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}}
-a{{color:var(--ink);text-underline-offset:3px}}
-:focus-visible{{outline:3px solid var(--pinkt);outline-offset:2px;border-radius:4px}}
-.skip{{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;z-index:9}}.skip:focus{{left:12px}}
-.sr{{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-.wrap{{max-width:1120px;margin:0 auto;padding:0 20px}}
-header.site{{background:var(--card);border-bottom:1px solid var(--line)}}
-header.site .wrap{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}}
-.brand{{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:.02em;text-decoration:none}}.brand img{{width:30px;height:30px}}
-nav ul{{list-style:none;margin:0;padding:0;display:flex;gap:4px;flex-wrap:wrap}}
-nav a{{display:block;padding:8px 12px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--muted)}}
-nav a:hover{{background:var(--surface);color:var(--ink)}}nav a[aria-current=page]{{background:var(--ink);color:#fff}}
-main.wrap{{padding:22px 20px 64px}}.chips{{margin-top:18px!important}}
-.chips{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
-.chip{{display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}}
-.chip.dark{{background:var(--ink);color:#fff}}
-h1{{font-size:clamp(28px,4vw,40px);line-height:1.12;margin:4px 0 8px;letter-spacing:-.01em}}
-h2{{font-size:22px;line-height:1.25;margin:36px 0 12px}}h3{{font-size:17px;margin:0 0 6px}}
-.lede{{font-size:19px;color:var(--muted);margin:0 0 22px;max-width:62ch}}.lede strong{{color:var(--ink)}}
-.card{{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:14px 0}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}}.grid>.card{{margin:0}}
-.kicker{{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}}
-.num{{font-size:34px;font-weight:800;line-height:1.1;margin:2px 0 4px;font-variant-numeric:tabular-nums}}
-.num small{{font-size:16px;font-weight:600;color:var(--muted)}}
-.hero{{font-size:clamp(64px,12vw,112px);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}}
-.bar{{height:12px;background:var(--surface);border-radius:99px;overflow:hidden;margin:12px 0 4px;position:relative}}.bar i{{display:block;height:100%;background:var(--ink);border-radius:99px}}
-.bar.off_track i,.bar.at_risk i{{background:var(--pinkt)}}.bar b{{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--pinkt)}}
-.status{{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:3px 12px 3px 4px;font-size:14px;font-weight:700}}
-.status i{{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:12px;color:#fff}}
-.status.off_track{{background:#FBE3EA;color:#7E1238}}.status.off_track i{{background:#7E1238}}
-.status.at_risk{{background:#FFF1CC;color:#5C3D00}}.status.at_risk i{{background:#5C3D00}}
-.status.on_track{{background:#E3F2E8;color:#17502D}}.status.on_track i{{background:#17502D}}
-details.how{{margin-top:10px;font-size:14px;color:var(--muted)}}details.how summary{{cursor:pointer;font-weight:600;color:var(--ink)}}
-details.how dl{{margin:8px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}}details.how dt{{font-weight:700;color:var(--ink)}}details.how dd{{margin:0}}
-.decide{{border-left:6px solid var(--pinkt)}}
-.action h3{{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}}
-.due{{font-size:14px;font-weight:700;color:var(--pinkt);white-space:nowrap}}
-.owner{{font-size:14px;color:var(--muted)}}
-.goal{{display:grid;grid-template-columns:auto 1fr auto;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}}
-.goal:last-child{{border-bottom:0}}.goal .what{{font-weight:650}}.goal .val{{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}}
-.goal .val span{{display:block;font-size:13px;font-weight:500;color:var(--muted)}}.goal .full{{grid-column:1/-1}}
-table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}}
-thead th{{font-size:13px;color:var(--muted);font-weight:700}}tbody th{{font-weight:600}}
-.scroll{{overflow-x:auto}}
-.note{{background:var(--surface);border-radius:14px;padding:14px 18px;color:var(--ink)}}
-.paused{{background:var(--ink);color:#fff}}.paused .wrap{{padding:10px 20px}}
-blockquote{{margin:0;padding:18px 22px;border-left:6px solid var(--pink);background:var(--surface);border-radius:0 14px 14px 0;font-size:20px;line-height:1.45}}
-button{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 18px;background:var(--ink);color:#fff;cursor:pointer;margin-top:12px}}
-.sgrid{{min-width:560px;table-layout:fixed}}.sgrid th:first-child{{width:150px}}.sgrid td,.sgrid th{{text-align:center;padding:4px;border:0}}.sgrid th:first-child,.sgrid th[scope=row]{{text-align:left;font-weight:600;white-space:nowrap;padding-right:10px}}
-.cell{{border-radius:10px;padding:8px 4px;background:var(--surface);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2}}
-.cell small{{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}}
-.total .cell{{box-shadow:inset 0 0 0 2px var(--ink)}}
-.lock{{background:repeating-linear-gradient(135deg,#ECE6DE 0 6px,#DCD3C7 6px 12px);color:var(--ink);font-size:13px;font-weight:700}}
-.lock.prot{{background:repeating-linear-gradient(45deg,#F4E6EC 0 6px,#E6CFD9 6px 12px)}}
-.lock svg{{width:14px;height:14px;vertical-align:-2px;margin-right:3px}}
-.legend{{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:10px}}.legend span{{display:inline-flex;align-items:center;gap:6px}}
-.legend .sw{{width:36px;height:24px;border-radius:5px;display:inline-block}}.legend .ramp{{display:inline-flex;gap:0}}.legend .ramp .sw{{width:22px;height:16px;border-radius:0}}.legend .ramp .sw:first-child{{border-radius:4px 0 0 4px}}.legend .ramp .sw:last-child{{border-radius:0 4px 4px 0}}
-.tabs{{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}}
-.tabs input{{position:absolute;opacity:0;width:1px;height:1px}}
-.tabs label{{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:650;cursor:pointer}}
-.tabs input:checked+label{{background:var(--ink);color:#fff;border-color:var(--ink)}}
-.tabs input:focus-visible+label{{outline:3px solid var(--pinkt);outline-offset:2px}}
-.panels{{flex-basis:100%;min-width:0;max-width:100%}}.grid>*,.card,section{{min-width:0}}main{{overflow-wrap:anywhere}}.panels>section{{display:none}}
-{''.join(f"#m{i}:checked~.panels #p{i}{{{{display:block}}}}" for i in range(6)).replace('{{', '{').replace('}}', '}')}
-.pass{{color:#17502D;font-weight:800}}
-.narrow{{max-width:820px}}main .narrow>section:last-child{{margin-bottom:8px}}.note h3{{margin-top:0}}
-.gbar{{padding-bottom:22px}}.gbar .bar{{overflow:visible}}.gbar .bar i{{border-radius:99px}}
-.gbar .bar b{{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink);border-radius:2px}}
-.gbar .bar em{{position:absolute;top:18px;transform:translateX(-50%);font-style:normal;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}}
-.gbar.at_risk .bar i,.gbar.off_track .bar i{{background:var(--pinkt)}}
-.minis{{display:flex;gap:28px;flex-wrap:wrap;margin-top:6px}}.minis b{{display:block;font-size:24px;font-variant-numeric:tabular-nums}}.minis .kicker{{margin:0}}
-.takeaway{{margin:0 0 10px;font-weight:600}}
-footer{{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:18px 0 30px}}
-@media (max-width:640px){{.sgrid{{min-width:480px}}.sgrid th:first-child{{width:104px;white-space:normal}}nav a{{padding:6px 10px}}.goal{{grid-template-columns:1fr}}.goal .val{{text-align:left}}h2{{font-size:20px}}.card{{padding:16px}}}}
-@media (prefers-reduced-motion:reduce){{*{{transition:none!important;animation:none!important}}}}
-@media print{{header.site,nav,footer,.skip,button,.noprint{{display:none!important}}body{{background:#fff;font-size:12pt}}
-.card{{border:1px solid #ccc;break-inside:avoid}}main{{padding:0}}.hero{{font-size:72pt}}details.how{{display:none}}}}
-"""
+CSS = (Path(__file__).resolve().parent / "style.css").read_text()
 
 LOCK_SVG = ('<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h1v8H3V7h1zm2 0h4V5a2 2 0 1 0-4 0v2z"/></svg>')
 
@@ -227,17 +149,33 @@ def page(title: str, h1: str, body: str, audience: str, active: str, subtitle: s
     links = [("index.html", "Overview"), ("leadership.html", "Leadership"), ("sponsor.html", "Sponsor"), ("civic.html", "Civic partner")]
     nav = "".join(f'<li><a href="{h}"{" aria-current=page" if h.startswith(active) else ""}>{t}</a></li>' for h, t in links)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><style>{CSS}</style></head><body>
+<title>{esc(title)}</title><style>{CSS}</style>{THEME_HEAD}</head><body>
 <a class="skip" href="#content">Skip to content</a>{paused_banner()}
 <header class="site"><div class="wrap"><a class="brand" href="index.html"><img src="assets/qwell-logo.png" alt="">QWELL impact</a>
-<nav aria-label="Views"><ul>{nav}</ul></nav></div></header>
+<nav aria-label="Views"><ul>{nav}</ul></nav>
+<div class="tools">{status_pill()}<a class="pill qcount" href="leadership.html#h-queue" id="qcount" aria-live="polite">Action queue <b>0</b></a>
+<button type="button" class="iconbtn" id="theme" aria-pressed="false">Dark mode</button></div></div></header>
 <main id="content" class="wrap" tabindex="-1">
 <div class="chips"><span class="chip dark">{esc(FICTIONAL)}</span><span class="chip">For {esc(audience)}</span></div>
 <h1>{h1}</h1>{f'<p class="owner" style="margin:-4px 0 12px;font-weight:600">{subtitle}</p>' if subtitle else ""}
 {body}
 </main>
-<footer><div class="wrap">Built {esc(nice_ts(ledger.now_iso()))} from the QWELL impact ledger. Every view is built from the same append-only record, and each audience sees only what it's approved to see.</div></footer>
+<footer><div class="wrap">Built {esc(nice_ts(ledger.now_iso()))} from the QWELL impact ledger. Every view is built from the same append-only record, and each audience sees only what it's approved to see.</div></footer>{THEME_JS}
 </body></html>"""
+
+
+THEME_HEAD = ("<script>try{var t=localStorage.getItem('qwell-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>")
+THEME_JS = """<script>(function(){var b=document.getElementById('theme'),r=document.documentElement;
+function cur(){var t=r.getAttribute('data-theme');if(t)return t;return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+function show(){var d=cur()==='dark';b.textContent=d?'Light mode':'Dark mode';b.setAttribute('aria-pressed',String(d))}
+b.addEventListener('click',function(){var n=cur()==='dark'?'light':'dark';r.setAttribute('data-theme',n);try{localStorage.setItem('qwell-theme',n)}catch(e){}show()});show()})();</script>"""
+
+
+def status_pill() -> str:
+    from .sponsor_update import paused
+    if paused():
+        return '<span class="pill paused"><span class="dot" aria-hidden="true"></span>Paused</span>'
+    return '<span class="pill"><span class="dot" aria-hidden="true"></span>Live</span>'
 
 
 def paused_banner() -> str:
@@ -410,28 +348,28 @@ def trend_svg(pts, target: float = 75.0) -> str:
     hi = 100.0
     xs = lambda i: L + i * (W - L - R) / max(1, len(pts) - 1)
     ys = lambda v: T + (hi - v) * (H - T - B) / (hi - lo)
-    grid = "".join(f'<line x1="{L}" x2="{W-R}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="{LINE}"/>'
-                   f'<text x="{L-8}" y="{ys(v)+4:.1f}" font-size="13" text-anchor="end" fill="{MUTED}">{v:.0f}%</text>'
+    grid = "".join(f'<line x1="{L}" x2="{W-R}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" class="l-grid"/>'
+                   f'<text x="{L-8}" y="{ys(v)+4:.1f}" font-size="13" text-anchor="end" class="t-muted">{v:.0f}%</text>'
                    for v in range(int(lo), 101, 10))
-    tgt = (f'<line x1="{L}" x2="{W-R}" y1="{ys(target):.1f}" y2="{ys(target):.1f}" stroke="{PINK_TEXT}" stroke-width="2" stroke-dasharray="7 6"/>'
-           f'<text x="{L+8}" y="{ys(target)-8:.1f}" font-size="13" font-weight="700" fill="{PINK_TEXT}">Goal: {target:.0f}%</text>')
+    tgt = (f'<line x1="{L}" x2="{W-R}" y1="{ys(target):.1f}" y2="{ys(target):.1f}" class="l-accent" stroke-width="2" stroke-dasharray="7 6"/>'
+           f'<text x="{L+8}" y="{ys(target)-8:.1f}" font-size="13" font-weight="700" class="t-accent">Goal: {target:.0f}%</text>')
     good = [(i, p) for i, p in enumerate(pts) if p[1] is not None]
     path = " ".join(f"{'M' if k == 0 else 'L'}{xs(i):.1f},{ys(p[1]):.1f}" for k, (i, p) in enumerate(good))
     dots = "".join(f'<circle cx="{xs(i):.1f}" cy="{ys(p[1]):.1f}" r="{7 if i == len(pts) - 1 else 4}" '
-                   f'fill="{PINK_TEXT if p[1] < target else INK}" stroke="#fff" stroke-width="2"/>' for i, p in good)
+                   f'class="{"t-accent" if p[1] < target else "t-ink"}" style="stroke:var(--card)" stroke-width="2"/>' for i, p in good)
     lab = ""
     if len(good) >= 2:
         (i1, p1), (i2, p2) = good[-2], good[-1]
-        lab = (f'<text x="{xs(i1):.1f}" y="{ys(p1[1])-14:.1f}" font-size="14" text-anchor="middle" fill="{INK}">{p1[1]}%</text>'
-               f'<text x="{xs(i2)-12:.1f}" y="{ys(p2[1])+26:.1f}" font-size="18" font-weight="800" text-anchor="end" fill="{PINK_TEXT}">{p2[1]}%</text>')
-    xl = "".join(f'<text x="{xs(i):.1f}" y="{H-14}" font-size="13" text-anchor="middle" fill="{MUTED}">'
+        lab = (f'<text x="{xs(i1):.1f}" y="{ys(p1[1])-14:.1f}" font-size="14" text-anchor="middle" class="t-ink">{p1[1]}%</text>'
+               f'<text x="{xs(i2)-12:.1f}" y="{ys(p2[1])+26:.1f}" font-size="18" font-weight="800" text-anchor="end" class="t-accent">{p2[1]}%</text>')
+    xl = "".join(f'<text x="{xs(i):.1f}" y="{H-14}" font-size="13" text-anchor="middle" class="t-muted">'
                  f'{date.fromisoformat(p[0]).strftime("%b %-d")}</text>'
                  for i, p in enumerate(pts) if (len(pts) - 1 - i) % 2 == 0)
     desc = (f"Four-week fulfillment rate for the {len(pts)} weeks ending {nice_date(pts[-1][0])}. "
             f"It was {pts[-2][1]}% the week before and is {pts[-1][1]}% now, below the {target:.0f}% goal.")
     return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-labelledby="chart-t chart-d">'
             f'<title id="chart-t">Resource requests fulfilled, 4-week rate</title><desc id="chart-d">{esc(desc)}</desc>'
-            f'{grid}{tgt}<path d="{path}" fill="none" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>{dots}{lab}{xl}</svg>')
+            f'{grid}{tgt}<path d="{path}" fill="none" class="l-ink" stroke-width="3" stroke-linejoin="round"/>{dots}{lab}{xl}</svg>')
 
 
 def chart_table(pts) -> str:
@@ -622,7 +560,8 @@ each quarter, and nothing here claims a program caused a change in them. See the
 
 # --------------------------------------------------------------------------- civic partner survey view
 
-SCALE = [("#F4EFF8", INK), ("#E2D5EE", INK), ("#C9B2E0", INK), ("#7A529F", "#FFFFFF"), ("#4B2E6B", "#FFFFFF")]
+SCALE = [("#cce3fd", "#191919"), ("#9dc8f7", "#191919"), ("#6aabf1", "#191919"), ("#338ced", "#191919"),
+         ("#2370cd", "#FFFFFF"), ("#1757ac", "#FFFFFF"), ("#0e3d7e", "#FFFFFF")]  # one hue, light to dark
 MEASURE_DIRECTION = {  # what "darker" means, and whether higher is worse
     "survey_loneliness_mean": ("higher loneliness score", True),
     "survey_pct_lonely": ("more people feeling lonely", True),
