@@ -31,7 +31,8 @@ PAIRS = [
     ("#7E1238", "#FBE3EA", 4.5), ("#5C3D00", "#FFF1CC", 4.5), ("#17502D", "#E3F2E8", 4.5), ("#17502D", "#FFFFFF", 4.5),
     (views.INK, "#E9E2D8", 4.5), (views.INK, "#DCD3C7", 4.5), (views.INK, "#E6CFD9", 4.5), (views.MUTED, "#E9E2D8", 4.5),
     (views.INK, views.LINE, 3.0),  # chart line against gridline colour (non-text)
-]
+    (views.MUTED, "#DCD3C7", 4.5), (views.MUTED, "#E6CFD9", 4.5),  # small text on withheld tiles
+] + [(fg, bg, 4.5) for bg, fg in views.SCALE]  # every shade of the civic colour scale
 
 
 class Contrast(unittest.TestCase):

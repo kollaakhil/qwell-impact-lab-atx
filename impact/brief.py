@@ -54,16 +54,16 @@ def build() -> dict:
         progress.append(f"Sponsor referral program: {sponsor['rate_display']}, {views.nice_range(sponsor['period_start'], sponsor['period_end'])}.")
     judgment = []
     if g07 and g07p and g07["status"] != g07p["status"]:
-        judgment.append(f"G07 resource requests fulfilled fell from {g07p['current']}% to {g07['current']}% "
+        judgment.append(f"Resource requests fulfilled fell from {g07p['current']}% to {g07['current']}% "
                         f"({views.STATUS[g07p['status']].lower()} to {views.STATUS[g07['status']].lower()}; goal {g07['target']}%). "
-                        f"Decide whether to add navigator hours to P5. Owner: CEO.")
+                        f"Decide whether to add navigator hours to the resource navigation program. Owner: {views.role('CEO')}.")
     if gr:
-        judgment.append(f"GR002 {gr['funder']} letter of intent (${int(gr['amount_usd']):,}) is due {views.nice_date(gr['deadline'])} "
-                        f"and is still {gr['status']}. Owner: {gr['owner_role']}.")
+        judgment.append(f"{gr['funder'].split(' (')[0]} letter of intent (${int(gr['amount_usd']):,}) is due {views.nice_date(gr['deadline'])} "
+                        f"and is still {gr['status']}. Owner: {views.role(gr['owner_role'])}.")
     if g04:
-        judgment.append(f"G04 volunteer activation is off track at {g04['current']}% against {g04['target']}%. "
-                        f"Owner: {g04['owner_role']}.")
-    next_action = ("Clayton (CEO) decides on P5 navigator hours by Wednesday, Dec 16, 2026, so the App Partnerships Lead can "
+        judgment.append(f"Placing new volunteers in a first shift within a week is off track at {g04['current']}% against {g04['target']}%. "
+                        f"Owner: {views.role(g04['owner_role'])}.")
+    next_action = ("Clayton, the Executive Director, decides on navigator hours for the resource navigation program by Wednesday, Dec 16, 2026, so the App Partnerships Lead can "
                    "send sponsors the next update with the same period and denominator.")
 
     md = [f"# Monday brief for Clayton, data through {views.nice_date(as_of)}", "",

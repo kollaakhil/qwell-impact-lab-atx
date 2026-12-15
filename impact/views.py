@@ -14,11 +14,13 @@ import json
 import re
 import shutil
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from . import gate, ledger
 
 OUT = Path(__file__).resolve().parent / "out"
+CT = ZoneInfo("America/Chicago")
 FICTIONAL = "Fictional data for the QWELL Impact Lab, not QWELL's real numbers"
 
 STATUS = {"on_track": "On track", "at_risk": "At risk", "off_track": "Off track"}
@@ -31,6 +33,13 @@ MEASURE_NAMES = {
     "survey_pct_visited_affirming_business_30d": ("Visited an affirming business", "Share who visited one in the last 30 days."),
     "survey_pct_feel_valued": ("Feel valued", "Share who answered 4 or 5 out of 5."),
 }
+ROLE_NAMES = {"CEO": "Executive Director (Clayton)", "CRO": "Revenue lead", "CMO": "Marketing lead", "CTO": "Tech lead"}
+
+
+def role(code: str) -> str:
+    return ROLE_NAMES.get(code, code)
+
+
 SEGMENT_NAMES = {"all_respondents": "All respondents", "housing_insecure": "Respondents with unstable housing"}
 
 # Colours (WCAG contrast checked in impact/tests/test_a11y.py)
@@ -52,7 +61,7 @@ header.site .wrap{{display:flex;align-items:center;justify-content:space-between
 nav ul{{list-style:none;margin:0;padding:0;display:flex;gap:4px;flex-wrap:wrap}}
 nav a{{display:block;padding:8px 12px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--muted)}}
 nav a:hover{{background:var(--surface);color:var(--ink)}}nav a[aria-current=page]{{background:var(--ink);color:#fff}}
-main{{padding:22px 0 48px}}.chips{{margin-top:18px!important}}
+main.wrap{{padding:22px 20px 64px}}.chips{{margin-top:18px!important}}
 .chips{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
 .chip{{display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}}
 .chip.dark{{background:var(--ink);color:#fff}}
@@ -91,12 +100,12 @@ button{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 1
 .sgrid{{min-width:560px;table-layout:fixed}}.sgrid th:first-child{{width:150px}}.sgrid td,.sgrid th{{text-align:center;padding:4px;border:0}}.sgrid th:first-child,.sgrid th[scope=row]{{text-align:left;font-weight:600;white-space:nowrap;padding-right:10px}}
 .cell{{border-radius:10px;padding:8px 4px;background:var(--surface);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2}}
 .cell small{{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}}
-.total .cell{{background:#E9E2D8}}
+.total .cell{{box-shadow:inset 0 0 0 2px var(--ink)}}
 .lock{{background:repeating-linear-gradient(135deg,#ECE6DE 0 6px,#DCD3C7 6px 12px);color:var(--ink);font-size:13px;font-weight:700}}
 .lock.prot{{background:repeating-linear-gradient(45deg,#F4E6EC 0 6px,#E6CFD9 6px 12px)}}
 .lock svg{{width:14px;height:14px;vertical-align:-2px;margin-right:3px}}
 .legend{{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:10px}}.legend span{{display:inline-flex;align-items:center;gap:6px}}
-.legend .sw{{width:22px;height:16px;border-radius:4px}}
+.legend .sw{{width:36px;height:24px;border-radius:5px;display:inline-block}}.legend .ramp{{display:inline-flex;gap:0}}.legend .ramp .sw{{width:22px;height:16px;border-radius:0}}.legend .ramp .sw:first-child{{border-radius:4px 0 0 4px}}.legend .ramp .sw:last-child{{border-radius:0 4px 4px 0}}
 .tabs{{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}}
 .tabs input{{position:absolute;opacity:0;width:1px;height:1px}}
 .tabs label{{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:650;cursor:pointer}}
@@ -105,6 +114,13 @@ button{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 1
 .panels{{flex-basis:100%;min-width:0;max-width:100%}}.grid>*,.card,section{{min-width:0}}main{{overflow-wrap:anywhere}}.panels>section{{display:none}}
 {''.join(f"#m{i}:checked~.panels #p{i}{{{{display:block}}}}" for i in range(6)).replace('{{', '{').replace('}}', '}')}
 .pass{{color:#17502D;font-weight:800}}
+.narrow{{max-width:820px}}main .narrow>section:last-child{{margin-bottom:8px}}.note h3{{margin-top:0}}
+.gbar{{padding-bottom:22px}}.gbar .bar{{overflow:visible}}.gbar .bar i{{border-radius:99px}}
+.gbar .bar b{{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink);border-radius:2px}}
+.gbar .bar em{{position:absolute;top:18px;transform:translateX(-50%);font-style:normal;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}}
+.gbar.at_risk .bar i,.gbar.off_track .bar i{{background:var(--pinkt)}}
+.minis{{display:flex;gap:28px;flex-wrap:wrap;margin-top:6px}}.minis b{{display:block;font-size:24px;font-variant-numeric:tabular-nums}}.minis .kicker{{margin:0}}
+.takeaway{{margin:0 0 10px;font-weight:600}}
 footer{{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:18px 0 30px}}
 @media (max-width:640px){{.sgrid{{min-width:480px}}.sgrid th:first-child{{width:104px;white-space:normal}}nav a{{padding:6px 10px}}.goal{{grid-template-columns:1fr}}.goal .val{{text-align:left}}h2{{font-size:20px}}.card{{padding:16px}}}}
 @media (prefers-reduced-motion:reduce){{*{{transition:none!important;animation:none!important}}}}
@@ -131,7 +147,7 @@ def esc(x) -> str:
 def plain(text: str) -> str:
     for k, v in STATUS.items():
         text = text.replace(k, v.lower())
-    text = text.replace("as_of", "the report date")
+    text = text.replace("as_of", "the report date").replace("GR002", "the Capitol Arts Fund letter of intent")
     return re.sub(r"\b(20\d\d-\d\d-\d\d)\b", lambda m: nice_date(m.group(1)), text)
 
 
@@ -162,7 +178,10 @@ def nice_ts(ts: str | None) -> str:
         return ""
     try:
         t = datetime.fromisoformat(ts)
-        return t.strftime("%b %-d, %Y, %-I:%M %p").replace("AM", "am").replace("PM", "pm")
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=CT)
+        t = t.astimezone(CT)
+        return t.strftime("%b %-d, %Y, %-I:%M %p").replace("AM", "am").replace("PM", "pm") + " CT"
     except ValueError:
         return ts
 
@@ -276,41 +295,73 @@ def ledger_last_update() -> str | None:
     return None
 
 
+def program_goal() -> float | None:
+    """The resource navigation program's fulfillment goal (G07 target), from the goals file in the ledger."""
+    goals, _ = goals_latest()
+    g = next((g for g in goals if g["goal_id"] == "G07"), None)
+    try:
+        return float(g["target"]) if g else None
+    except ValueError:
+        return None
+
+
+def goal_bar(value: float, target: float | None, scale_max: float, status: str = "", label: str = "",
+             tick_label: str = "") -> str:
+    """A progress bar on a fixed 0..scale_max scale, with a labelled tick at the goal."""
+    w = max(0.0, min(100.0, 100 * value / scale_max)) if scale_max else 0
+    tick = ""
+    if target is not None and scale_max:
+        tx = max(0.0, min(100.0, 100 * target / scale_max))
+        tick = (f'<b style="left:calc({tx:.1f}% - 1px)" aria-hidden="true"></b>'
+                f'<em style="left:{tx:.1f}%" aria-hidden="true">{esc(tick_label)}</em>')
+    return (f'<div class="gbar {esc(status)}" role="img" aria-label="{esc(label)}"><div class="bar"><i style="width:{w:.1f}%"></i>{tick}</div></div>')
+
+
 def build_sponsor(update_sentence: str | None = None) -> dict:
     d = sponsor_totals()
     period = nice_range(d["period_start"], d["period_end"]) if d["period_start"] else ""
     sentence = update_sentence or ledger_last_update()
     pct = d["fulfillment_rate_pct"]
+    goal = program_goal()
     src = "Updated " + nice_ts(d["last_source_update"]) if d["last_source_update"] else "No data yet"
     if not d["period_start"]:
         hero = '<p class="lede">No days have been reported for this program yet.</p>'
     elif pct is None:
         hero = f'<div class="hero" style="font-size:48px">{esc(d["rate_display"])}</div><p class="lede">{esc(period)}</p>'
     else:
+        vs = ""
+        if goal is not None:
+            gap = round(goal - pct, 1)
+            vs = (f' That is <strong>below the program\'s {goal:g}% goal</strong>, by {gap:g} points.' if gap > 0
+                  else f' That meets the program\'s {goal:g}% goal.')
         hero = (f'<p class="kicker">Requests fulfilled</p><div class="hero">{pct:g}%</div>'
                 f'<p class="lede" style="margin:10px 0 0"><strong>{d["requests_fulfilled"]} of {d["requests_received"]}</strong> '
-                f'requests for a resource connection were fulfilled, {esc(period)}.</p>'
-                f'<div class="bar" role="img" aria-label="{pct:g} percent fulfilled"><i style="width:{pct}%"></i></div>')
+                f'requests for a resource connection were fulfilled, {esc(period)}.{vs}</p>'
+                + goal_bar(pct, goal, 100, "at_risk" if goal and pct < goal else "",
+                           f"{pct:g} percent fulfilled; the goal is {goal:g} percent" if goal else f"{pct:g} percent fulfilled",
+                           f"Goal {goal:g}%" if goal else "")
+                + '<div class="minis">'
+                f'<div><span class="kicker">Received</span><b>{shown(d["requests_received"], d["requests_received_note"])}</b></div>'
+                f'<div><span class="kicker">Fulfilled</span><b>{shown(d["requests_fulfilled"], d["requests_fulfilled_note"])}</b></div>'
+                f'<div><span class="kicker">Days included</span><b>{d["days_included"]}</b></div></div>')
     quote = (f'<blockquote id="update-text">{esc(sentence)}</blockquote>'
              '<button type="button" data-copy="update-text" hidden>Copy update</button><span id="copy-status" class="sr" aria-live="polite"></span>'
+             '<p class="owner" style="margin:8px 0 0">Approved by a person at QWELL before it appeared here.</p>'
              if sentence else '<p class="lede" style="margin:0">Update pending QWELL approval.</p>')
-    body = f"""<p class="lede">A program update from QWELL for the sponsor of our resource referral program.</p>
+    body = f"""<div class="narrow"><p class="lede">A program update from QWELL for the sponsor of our resource referral program.</p>
 <section class="card" aria-labelledby="h-result"><h2 id="h-result" class="sr">Result</h2>{hero}
 {how(period, "Requests fulfilled divided by requests received, for the same days", d["denominator"], src)}</section>
 <section class="card" aria-labelledby="h-update"><h2 id="h-update" style="margin-top:0">In one sentence</h2>{quote}</section>
-<div class="grid">
-{stat("Requests received", shown(d["requests_received"], d["requests_received_note"]), period, "Resource requests opened on these days", "A count, not a rate", src)}
-{stat("Requests fulfilled", shown(d["requests_fulfilled"], d["requests_fulfilled_note"]), period, d["definition"], "A count, not a rate", src)}
-</div>
 <section aria-labelledby="h-means"><h2 id="h-means">What this means, and what it doesn't</h2>
 <div class="grid"><div class="note"><h3>It means</h3>People who asked for help were connected to a resource, such as housing or legal help, by the reporting cutoff.</div>
 <div class="note"><h3>It doesn't mean</h3>That anyone's wellbeing changed, or that requests equal people: one person can ask for more than one thing.
-Daily figures aren't shown, so a small day can't be worked out from the total.</div></div></section>
+Daily figures aren't shown, so a small day can't be worked out from the total.</div></div></section></div>
 {COPY_JS if sentence else ""}"""
     OUT.mkdir(exist_ok=True)
     copy_assets()
     (OUT / "sponsor.html").write_text(page("Sponsor update · QWELL", "Your support at work: resource referrals", body,
                                            "a program sponsor", "sponsor"))
+    d["program_goal_pct"] = goal
     (OUT / "sponsor.json").write_text(json.dumps(d, indent=2))
     return d
 
@@ -347,10 +398,15 @@ def rolling_rates(sr: list[dict], window: int = 4, last: int = 12):
     return pts[-last:]
 
 
+def axis_floor(pts) -> float:
+    vals = [p[1] for p in pts if p[1] is not None]
+    return min(60.0, (min(vals) // 10) * 10) if vals else 60.0
+
+
 def trend_svg(pts, target: float = 75.0) -> str:
     W, H, L, R, T, B = 760, 260, 46, 24, 20, 40
     vals = [p[1] for p in pts if p[1] is not None]
-    lo = min(60.0, (min(vals) // 10) * 10)
+    lo = axis_floor(pts)
     hi = 100.0
     xs = lambda i: L + i * (W - L - R) / max(1, len(pts) - 1)
     ys = lambda v: T + (hi - v) * (H - T - B) / (hi - lo)
@@ -390,9 +446,12 @@ def _progress(g) -> str:
         cur, tgt = float(g["current"]), float(g["target"])
     except ValueError:
         return ""
-    w = max(0, min(100, 100 * cur / tgt)) if tgt else 0
-    return (f'<div class="bar full {esc(g["status"])}" role="img" aria-label="{esc(g["current"])} of a {esc(g["target"])} {esc(g["unit"])} goal">'
-            f'<i style="width:{w:.0f}%"></i></div>')
+    pctu = g["unit"] == "percent"
+    scale = 100.0 if pctu else max(tgt, cur) * 1.1
+    unit = "%" if pctu else f" {g['unit']}"
+    tick = f"Goal {g['target']}%" if pctu else f"Goal {_n(g['target'])}"
+    return '<div class="full">' + goal_bar(cur, tgt, scale, g["status"],
+                                           f"{_n(g['current'])}{unit} against a goal of {_n(g['target'])}{unit}", tick) + "</div>"
 
 
 def _n(x: str) -> str:
@@ -410,9 +469,9 @@ def _goal_row(g, p) -> str:
     if p and p["status"] != g["status"]:
         prev_txt += f", {STATUS[p['status']].lower()}"
     return (f'<div class="goal">{status_badge(g["status"])}<div class="what">{esc(g["objective"])}'
-            f'<div class="owner">{esc(g["goal_id"])} · owner {esc(g["owner_role"])}</div></div>'
+            f'<div class="owner">Owner: {esc(role(g["owner_role"]))}</div></div>'
             f'<div class="val">{esc(_n(g["current"]))}{esc(unit)} <span>{esc(goal_txt)} · {esc(prev_txt)}</span></div>'
-            f'{_progress(g)}<div class="full">{how(plain(g["period"]), g["objective"], plain(g["status_rule"]), "Goals file, recomputed with each weekly export")}</div></div>')
+            f'{_progress(g)}<div class="full">{how(plain(g["period"]), g["objective"], plain(g["status_rule"]), f"Goals file, recomputed with each weekly export (goal {g['goal_id']})")}</div></div>')
 
 
 def build_leadership() -> dict:
@@ -441,13 +500,13 @@ def build_leadership() -> dict:
         p = prev.get(exception["goal_id"])
         decision = {
             "goal_id": exception["goal_id"],
-            "what_changed": (f"{exception['goal_id']} {exception['objective']}: {p['current']}% → {exception['current']}% "
+            "what_changed": (f"{exception['objective']}: {p['current']}% → {exception['current']}% "
                              f"({STATUS[p['status']].lower()} → {STATUS[exception['status']].lower()}), goal {exception['target']}%."
                              if p else exception["status_rule"]),
             "why": exception["status_rule"],
-            "decision": ("Decide this week whether to add navigator hours to resource navigation (P5) until the 4-week "
+            "decision": ("Decide this week whether to add navigator hours to the resource navigation program until the 4-week "
                          "fulfillment rate is back above 75%, or accept the dip and tell sponsors why."),
-            "owner": "CEO (Clayton Gibson, Executive Director, who runs P5)",
+            "owner": "Executive Director (Clayton Gibson, who runs the resource navigation program)",
             "due": "2026-12-16",
             "partner_impact": ("Sponsors of the referral program will see a lower fulfillment rate in their next update; "
                                "the App Partnerships Lead explains it with the same period and denominator."),
@@ -467,15 +526,15 @@ def build_leadership() -> dict:
     g04 = next((g for g in goals if g["goal_id"] == "G04"), None)
     actions = []
     if decision:
-        actions.append(("Add navigator hours to resource navigation?", decision["decision"], "CEO (Clayton)", decision["due"],
+        actions.append(("Add navigator hours to resource navigation?", decision["decision"], role("CEO"), decision["due"],
                         f"4-week rate {pts[-1][2]} of {pts[-1][3]} requests ({pts[-1][1]}%), goal 75%." if pts else ""))
     if gr:
-        actions.append((f"Submit the {gr['funder'].split(' (')[0]} letter of intent", f"GR002, ${int(gr['amount_usd']):,}, is still {gr['status']}. "
-                        "The board approved applying on Nov 30.", gr["owner_role"], gr["deadline"], ""))
+        actions.append((f"Submit the {gr['funder'].split(' (')[0]} letter of intent", f"A ${int(gr['amount_usd']):,} application, still {gr['status']}. "
+                        "The board approved applying on Nov 30.", role(gr["owner_role"]), gr["deadline"], ""))
     if g04 and g04["status"] == "off_track":
         actions.append(("Get new volunteers to a first shift within a week",
-                        f"{g04['current']}% did, against a goal of {g04['target']}%. Track 1's signup pipeline shows where they wait.",
-                        g04["owner_role"], "", g04["status_rule"].split(". ")[0] + "."))
+                        f"{g04['current']}% did, against a goal of {g04['target']}%. The volunteer signup pipeline shows where they wait.",
+                        role(g04["owner_role"]), "", g04["status_rule"].split(". ")[0] + "."))
     action_html = "".join(
         f'<div class="card action decide"><h3><span>{esc(t)}</span>'
         f'{f"<span class=due>Due {esc(nice_date(due))}</span>" if due else "<span class=due>This week</span>"}</h3>'
@@ -485,7 +544,7 @@ def build_leadership() -> dict:
     chart = ""
     if exception and exception["goal_id"] == "G07" and pts:
         chart = (f'<section class="card" aria-labelledby="h-trend"><h2 id="h-trend" style="margin-top:0">Resource requests fulfilled, '
-                 f'4-week rate</h2>{trend_svg(pts)}{chart_table(pts)}'
+                 f'4-week rate</h2>{trend_svg(pts)}<p class="owner" style="margin:2px 0 0">Vertical axis starts at {axis_floor(pts):g}%, not zero. Dashed line: the 75% goal.</p>{chart_table(pts)}'
                  f'{how(nice_range(last4[0]["week_start"], last4[-1]["week_end"]), M["service_request_fulfillment_rate"]["definition"], "Total requests received in the same 4 weeks. Never an average of weekly rates.", fresh_text(fresh.get("service_requests", "2026-11-29")))}'
                  '</section>')
 
@@ -530,7 +589,7 @@ def build_leadership() -> dict:
              fresh_text(fresh.get("gifts.csv", "2026-11-29")), sub="Includes Giving Tuesday, Dec 1" if latest_wk.get("week_start") == "2026-11-30" else ""),
         stat("Roster volunteers with no shift yet", f"{latest_vol.get('never_activated')} <small>of {latest_vol.get('roster')}</small>",
              "Week ending " + nice_date(latest_vol.get("week_end")),
-             "Volunteers on the roster who joined since Dec 1, 2025 and have no checked-in shift. Track 1's signup pipeline counts "
+             "Volunteers on the roster who joined since Dec 1, 2025 and have no checked-in shift. The volunteer signup pipeline counts "
              "web signups instead (65 of 84 never activated), so the two numbers describe different groups.",
              "Everyone on the volunteer roster", fresh_text(fresh.get("volunteer_shifts.csv", "2026-11-29"))),
         stat("Facebook followers", f"{int(fb[-1]['audience_size']):,} <small>from {int(fb[0]['audience_size']):,}</small>" if len(fb) > 1 else "",
@@ -563,11 +622,35 @@ each quarter, and nothing here claims a program caused a change in them. See the
 
 # --------------------------------------------------------------------------- civic partner survey view
 
+SCALE = [("#F4EFF8", INK), ("#E2D5EE", INK), ("#C9B2E0", INK), ("#7A529F", "#FFFFFF"), ("#4B2E6B", "#FFFFFF")]
+MEASURE_DIRECTION = {  # what "darker" means, and whether higher is worse
+    "survey_loneliness_mean": ("higher loneliness score", True),
+    "survey_pct_lonely": ("more people feeling lonely", True),
+    "survey_pct_part_of_community": ("more people feeling part of a community", False),
+    "survey_pct_visited_affirming_business_30d": ("more people visiting an affirming business", False),
+    "survey_pct_feel_valued": ("more people feeling valued", False),
+}
+
+
+def _shade(v: float, lo: float, hi: float) -> tuple[str, str]:
+    if hi <= lo:
+        return SCALE[2]
+    k = min(len(SCALE) - 1, int((v - lo) / (hi - lo) * len(SCALE)))
+    return SCALE[k]
+
+
+def _fmt(v: float, pct: str) -> str:
+    return f"{v:.{1 if pct else 2}f}{pct}"
+
+
 def _survey_grid(rows: list[dict], measure: str, segment: str, caption: str) -> str:
     periods = gate.QUARTERS + [gate.YEAR]
     areas = sorted({r["area"] for r in rows if r["area"] != gate.ALL}) + [gate.ALL]
     by = {(r["period"], r["area"]): r for r in rows if r["measure"] == measure and r["segment"] == segment}
     pct = "%" if "pct" in measure else ""
+    # colour domain from PUBLISHED cells only, so a withheld value can't shape the scale
+    pub = [r["value"] for r in by.values() if r["n"] is not None]
+    lo, hi = (min(pub), max(pub)) if pub else (0, 0)
     head = "".join(f"<th scope=col>{esc(p.replace('FY2026-', '').replace('FY2026', 'Full year'))}</th>" for p in periods)
     body = ""
     for a in areas:
@@ -581,10 +664,25 @@ def _survey_grid(rows: list[dict], measure: str, segment: str, caption: str) -> 
                 tds += (f'<td><div class="cell lock{"" if small else " prot"}">{LOCK_SVG}Withheld'
                         f'<small>{"fewer than 10" if small else "protects a small group"}</small></div></td>')
             else:
-                tds += f'<td><div class="cell">{r["value"]:.{1 if pct else 2}f}{pct}<small>{r["n"]:,} people</small></div></td>'
+                bg, fg = _shade(r["value"], lo, hi)
+                tds += (f'<td><div class="cell" style="background:{bg};color:{fg}">{_fmt(r["value"], pct)}'
+                        f'<small style="color:{fg}">{r["n"]:,} people</small></div></td>')
         body += f'<tr class="{"total" if a == gate.ALL else ""}"><th scope=row>{esc(a)}</th>{tds}</tr>'
-    return (f'<div class="scroll"><table class="sgrid"><caption class="sr">{esc(caption)}</caption>'
-            f'<thead><tr><th scope=col>Area</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+    # one-line takeaway from published full-year area cells
+    yr = [(r["value"], r["area"]) for (p, a), r in by.items() if p == gate.YEAR and a != gate.ALL and r["n"] is not None]
+    take = ""
+    if len(yr) >= 2:
+        (vmax, amax), (vmin, amin) = max(yr), min(yr)
+        take = (f'<p class="takeaway">Full year: highest in {esc(amax)} ({_fmt(vmax, pct)}), '
+                f'lowest in {esc(amin)} ({_fmt(vmin, pct)}).</p>')
+    elif pub:
+        take = '<p class="takeaway">Full-year results by area are withheld for this group to protect small numbers.</p>'
+    what, _worse = MEASURE_DIRECTION.get(measure, ("a higher value", False))
+    ramp = "".join(f'<span class="sw" style="background:{c}"></span>' for c, _ in SCALE)
+    legend = (f'<div class="legend"><span>Lighter</span><span class="ramp" aria-hidden="true">{ramp}</span>'
+              f'<span>Darker = {esc(what)}</span><span>Scale: {_fmt(lo, pct)} to {_fmt(hi, pct)}, shown cells only</span></div>')
+    return (f'{take}<div class="scroll"><table class="sgrid"><caption class="sr">{esc(caption)}</caption>'
+            f'<thead><tr><th scope=col>Area</th>{head}</tr></thead><tbody>{body}</tbody></table></div>{legend}')
 
 
 def build_civic() -> dict:
@@ -619,7 +717,7 @@ def build_civic() -> dict:
                f'Disclosure check: <span class="pass">passed</span>.</p>'
                '<div class="legend"><span><span class="sw lock"></span>Withheld: fewer than 10 people answered</span>'
                '<span><span class="sw lock prot"></span>Withheld to protect a small group</span>'
-               '<span><span class="sw" style="background:#E9E2D8"></span>Totals</span></div></section>')
+               '<span><span class="sw" style="box-shadow:inset 0 0 0 2px #24212B"></span>Greater Austin total (outlined)</span></div></section>')
     body = f"""<p class="lede">Fictional survey results for our civic partners. Study year Dec 1, 2025 – Nov 30, 2026, released quarterly.</p>
 {summary}
 <h2>Choose a measure</h2>
