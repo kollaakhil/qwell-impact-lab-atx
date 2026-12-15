@@ -52,7 +52,7 @@ header.site .wrap{{display:flex;align-items:center;justify-content:space-between
 nav ul{{list-style:none;margin:0;padding:0;display:flex;gap:4px;flex-wrap:wrap}}
 nav a{{display:block;padding:8px 12px;border-radius:999px;text-decoration:none;font-weight:600;color:var(--muted)}}
 nav a:hover{{background:var(--surface);color:var(--ink)}}nav a[aria-current=page]{{background:var(--ink);color:#fff}}
-main{{padding:22px 0 48px}}
+main{{padding:22px 0 48px}}.chips{{margin-top:18px!important}}
 .chips{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}}
 .chip{{display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}}
 .chip.dark{{background:var(--ink);color:#fff}}
