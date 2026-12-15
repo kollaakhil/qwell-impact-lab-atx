@@ -15,13 +15,15 @@ Everything here uses the pack's fictional data. No API keys, real names or real 
 ## 2. The demo judges see by 8:00
 
 - Starting point: `python -m impact reset` loads the baseline export (data through 2026-11-29) from `data/impact/dashboard/`. The mock API runs only for the outbox (`POST /outbox`). The scenario clock isn't needed.
-- Steps in the demo:
+- Steps in the demo (or `python -m impact demo` runs steps 1, 2, 3, 5 and 7 in about 1 second, drafts step 4 and stops before any approval):
   1. `add-day 2026-12-07 12 9` and `add-day 2026-12-08 8 6`: the sponsor view shows 15 of 20 (75%) with period, definition, denominator and last update.
   2. Live: `add-day 2026-12-09 5 3`: the view shows 18 of 25 (72%) and latest included date 2026-12-09. Running it again prints "Refused: already ingested".
   3. `update data/impact/dashboard/live-drop`: the leadership view flags G07 (81.1% → 68.6%, on track → at risk) and names the decision for Clayton and its owner. It also shows G04 off track, G05 with GR002 due 2026-12-17, Giving Tuesday and per-source freshness. Running it again is refused.
   4. `sponsor-update`: Haiku drafts one sentence, every number is checked against the view, a person types y, and it lands in the mock outbox (`recorded_not_sent`) and in `impact/out/sponsor_update.md`.
-  5. `audit`: the allowlist refuses `member_ref`, the disclosure scorer PASSes on our civic export, and the unit tests pass. `serve` shows the three pages.
-  6. `pause`: `sponsor-update` now refuses to draft or post. `resume` undoes it.
+  5. `brief`: Clayton's Monday brief. Progress (510 members active, 64 Giving Tuesday gifts totalling $23,345, 70 of 102 requests fulfilled), the next action (a P5 navigator-hours decision by 2026-12-16, owner CEO), and the items that need his judgment (G07, GR002 due 2026-12-17, G04). Every number is cross-checked against the ledger.
+  6. `donor-update`: the approved number becomes a program update for Alex. As of 2026-12-08 Alex paused fundraising appeals, so no appeal is drafted and the outbox's 409 shows why. The program update is drafted, approved and recorded. A second run says "Already recorded … Nothing sent twice": the system remembers what Alex said.
+  7. `audit`: the allowlist refuses `member_ref`, the disclosure scorer PASSes on our civic export, and the unit tests pass. `serve` shows the three pages.
+  8. `pause`: a banner appears on every page, and `sponsor-update` and `donor-update` refuse to draft or post. `resume` undoes it.
 - QWELL's four asks: routine case without the ED (steps 1 to 3, with the ED only reading the result), replay of a duplicate (the refused repeat day and repeated week), short update for the ED (the leadership "Needs a decision" card), and anonymous research kept apart (the survey view is aggregates only, suppressed, and never joined to any relationship record).
 - Planted cases handled: the withheld cell (FY2026-Q1 / Southeast / housing_insecure) and both of its subtraction routes. G07 flips in the live drop. G04 off track. G05 / GR002 deadline. The zero-request week shows "No requests" and its rate stays blank. Weekly rates are never averaged. Facebook attrition. Sources refreshing at different times (simulated app counts after 2026-11-30, shift log stopped). Release labels at approved, pending and internal-only. The repeated `week_start`.
 - Scorer output: `python tools/score_disclosure.py impact/out/survey_civic_partner.csv` prints "Withheld cell FY2026-Q1 / Southeast / housing_insecure: protected … PASS: no withheld cell can be read or worked out from this view." (1 primary + 3 complementary cells withheld).
@@ -56,6 +58,8 @@ Everything here uses the pack's fictional data. No API keys, real names or real 
 
 - Sending any sponsor update / the App Partnerships Lead / a drafted, number-checked sentence, the view it came from, token cost, and any outbox warnings (such as no consent on record).
 - Responding to the exception (for example adding navigator hours to P5) / the Executive Director (CEO, owner of G07) / what changed, the status rule, and what the partner will see.
+- Sending a program update to a supporter such as Alex / the App Partnerships Lead / the draft, the person's current preference for each purpose (appeals paused, program updates opted in), and a record of earlier approvals so nothing goes twice.
+- Acting on the Monday brief's "needs your judgment" items / the Executive Director / each item with its numbers, status rule, owner and date.
 - Releasing a metric to a new audience, or approving a pending label / the metric's approving role (CTO for research, CEO for services) / the release label shown on every view; nothing pending is published.
 - Releasing any research number / the CTO, with QWELL's approval / a suppressed, scorer-checked export.
 - Submitting the GR002 letter of intent / the CRO / the deadline surfaced on the leadership view.
@@ -71,8 +75,8 @@ Everything here uses the pack's fictional data. No API keys, real names or real 
 ## 7. Portable export
 
 - Format: CSV, JSON and Markdown, plus the SQLite ledger itself.
-- Contents: `survey_civic_partner.csv` (the released survey view, with a status column for every withheld cell), `sponsor.json` (period, totals, rate, definition, denominator, last update), `leadership.json` (goals, the decision with its owner, freshness), `sponsor_update.md` (ready to paste) and `impact/state/ledger.db` (every ingested row with when it arrived).
-- The command: any `python -m impact update …` or `build`. The files are in `impact/out/`.
+- Contents: `ledger_export.csv` and `export.json` (every ingested row, when it arrived and from which batch; every action; the approved updates), `brief.md`, `survey_civic_partner.csv` (the released survey view, with a status column for every withheld cell), `sponsor.json` (period, totals, rate, definition, denominator, last update), `leadership.json` (goals, the decision with its owner, freshness), `sponsor_update.md` (ready to paste) and `impact/state/ledger.db` (every ingested row with when it arrived).
+- The command: `python -m impact export` writes `ledger_export.csv` and `export.json` (every ledger row, every logged action and the approved updates). Any `update` or `build` also refreshes the view files. Everything is in `impact/out/`.
 - Loading elsewhere: the CSV opens in any spreadsheet, the JSON loads into Airtable or Attio imports, the Markdown pastes into Mailchimp or email, and the ledger opens in any SQLite browser.
 - Nothing lives only in a paid or third-party service.
 

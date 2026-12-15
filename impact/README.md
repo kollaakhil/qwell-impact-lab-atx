@@ -35,11 +35,15 @@ python -m impact add-day 2026-12-09 5 3        # Refused: already ingested, noth
 python -m impact update data/impact/dashboard/live-drop   # G07 flips to at risk; decision + owner printed
 python -m impact update data/impact/dashboard/live-drop   # Refused: repeated week_start
 
+python -m impact brief                 # Clayton's Monday brief: progress, next action, needs-your-judgment
 python -m impact sponsor-update        # Claude drafts, every number checked, you type y, mock outbox
+python -m impact donor-update          # same number as Alex's program update; appeals paused → 409; replay → "already recorded"
 python -m impact audit                 # allowlist test, disclosure scorer, unit tests
 python -m impact serve                 # http://127.0.0.1:8000: leadership, sponsor, civic partner
 python -m impact pause                 # stops every draft and outbox post; `resume` to undo
 python -m impact log                   # what happened, when (aggregates only)
+python -m impact export                # portable CSV + JSON of the ledger, events and approved updates
+python -m impact demo                  # the whole story in ~1 s for the 8:20 demo; stops before approvals
 ```
 
 Outputs land in `impact/out/`: `leadership.html/.json`, `sponsor.html/.json`, `civic.html`, `survey_civic_partner.csv` (the scored export), `sponsor_update.md` (ready to paste) and `approved_update.json`.
@@ -50,4 +54,6 @@ Outputs land in `impact/out/`: `leadership.html/.json`, `sponsor.html/.json`, `c
 - `impact/gate.py`: the only path to an external view or a model. `release()` applies the release labels (approved and audience-listed only) and `min_cell`. `sanitize()` is a fail-closed field allowlist: `member_ref`, free text and contact fields are always refused. `suppress_survey()` withholds cells under 10 respondents, then a rectangle of complementary cells, then audits itself the way the pack's scorer does.
 - `impact/views.py`: builds all three views from the ledger. Each number carries its period, definition, denominator and last source update.
 - `impact/sponsor_update.py`: Claude Haiku 5.5 sees only the sponsor view's released aggregates. Any number not on the view, more than one sentence, or an API problem means it falls back to a template. A person approves at the terminal, and then the update goes to the mock outbox (`program_updates`, with an opt-out line) and is never delivered.
+- `impact/brief.py`: the Executive Director's Monday brief. It has no model; every number comes from the ledger and is cross-checked before the brief is written.
+- `impact/donor_update.py`: turns the approved number into a track 2 program update. It reads `GET /contact-preferences` per purpose (Alex: program updates opted in, fundraising appeals paused on 2026-12-08), never drafts an appeal, and records each approval in the ledger so a replay can't send twice.
 - `impact/tests/`: tests that a disallowed field is refused, small counts are withheld not zeroed, internal-only measures never leave, and no hidden survey cell can be recovered.
